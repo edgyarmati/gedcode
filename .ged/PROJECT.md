@@ -6,11 +6,11 @@ a structured development discipline where work is planned, implemented, and inde
 with durable project memory under `.ged/` and structural guards that enforce the discipline from
 outside the model's control.
 
-Status: **active fork; upstream feature integration targets GedCode 0.6.0.**
+Status: **active fork; GedCode 0.7.0 is the latest published release.**
 
 ## Base
 
-This tree integrates T3 Code `main` @ `30084f0018c5751a07291222e8d04e16d513700a` (2026-11-02).
+This tree integrates T3 Code `main` @ `c3f945a901735bfe5ac7060e6675bab1b9cc4126` (2026-12-09 nightly).
 The additive Ged layer was first rebuilt on `9afde1c6d` after v0.4's integration seams were removed
 upstream. That history explains the legacy-data importer; it is not a reason to restore the old
 orchestrator. See [DECISIONS.md](./DECISIONS.md).
@@ -28,8 +28,8 @@ to see subsequent Ged versions as newer. A generation number that reset to 1.0 w
 orchestrator, the V1 sqlite projections — are a separate scheme, unversioned by us and not ours to
 renumber.
 
-Package manifests stay on upstream's version train (currently `0.1.6`). The release version is a build input
-(`--build-version` / `T3CODE_DESKTOP_VERSION`), so shipping 0.5.x costs no upstream file edit.
+Package manifests stay on upstream's version train (currently `0.1.15`). The release version is a build input
+(`--build-version` / `T3CODE_DESKTOP_VERSION`), so GedCode releases use their own version without editing upstream manifests.
 
 Upstream's V2 orchestrator replaces v0.4's durable `plan → work → verify` state machine. It is
 better, and we keep it. How the Ged discipline is expressed on top of it — delegation topology,
@@ -69,7 +69,7 @@ is needed only for desktop artifact builds and `test:resource-monitor`.
 ### Bootstrap
 
 ```sh
-node --version                                   # must be 26.12.1
+node --version                                   # must be 26.14.0
 curl -fsSL https://vite.plus | bash              # install the global vp binary
 vp i
 vp run --filter @t3tools/desktop ensure:electron

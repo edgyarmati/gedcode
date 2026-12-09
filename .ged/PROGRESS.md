@@ -637,3 +637,14 @@ run here (Issue Vouch, Mobile Dev Client, PR Limits) are disabled. Ged CI passed
 v0.7.0 shipped as the latest release with the arm64 dmg and zip. Follow-ups, not yet done: replace the
 `npx t3@latest` hints, publish CLI archives so SSH remote install and `gedcode update` work, the McpOAuth
 log text, Linux `StartupWMClass`, and the ADMX `T3Code` category ids.
+
+## 2026-12-09 — Upstream nightly integration
+
+Integrated upstream `c3f945a901` on `integrate/upstream-20261209`. This snapshot adds remote browser
+previews and port forwarding, durable workflows, multi-repository projects, a persistent Subagents
+panel, thread groups, and desktop pop-outs. GedCode retains its local review gate, project setup,
+provider instructions, Sparkle updater, and legacy database upgrades. The new Codex context still
+carries Ged policy in its own 3,249-byte section, below Codex’s 4,000-byte limit.
+
+Regenerated the workspace lockfile with Node 26.14.0 and pnpm 12.26.0. Neither native mobile client
+is installed in the workspace. The app builds and checks use isolated state and release output.

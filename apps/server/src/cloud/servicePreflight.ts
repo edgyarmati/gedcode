@@ -1,14 +1,28 @@
 import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { BUILD_MIGRATION_HEAD, recordedMigrations } from "../persistence/databaseMigrationHead.ts";
 import { skippedV2Migrations } from "../persistence/Migrations.ts";
 import { reconciledV2PreviewHistory } from "../persistence/reconcileV2PreviewMigration.ts";
+import type * as ProcessRunner from "../processRunner.ts";
+import {
+  pinnedRuntimeCommand,
+  PinnedRuntimeInstallError,
+  type PinnedRuntimePaths,
+  PinnedRuntimePreflightBlockedError,
+} from "./pinnedRuntime.ts";
 import {
   isSupportedLauncherProtocol,
   SERVICE_LAUNCHER_PROTOCOL,
   type SupportedLauncherProtocol,
 } from "./serviceProtocol.ts";
+
+// A staged runtime's cold start can take over a minute on a loaded, swapping host.
+const PREFLIGHT_TIMEOUT = Duration.minutes(3);
+const decodePreflightJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
 export type ServicePreflightResult =
   | {
@@ -34,13 +48,13 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      // A stale `t3` earlier on PATH makes `t3 service install` reinstall itself and report
+      // A stale `gedcode` earlier on PATH makes `gedcode service install` reinstall itself and report
       // success, so name the exact install and the path check.
       reason: [
-        `The installed service launcher speaks protocol ${launcherProtocol}, but t3@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
+        `The installed service launcher speaks protocol ${launcherProtocol}, but GedCode ${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
         `On the server machine, install GedCode ${version} from ${CLI_RELEASES_PAGE_URL} and install its command from Settings.`,
-        `Check that \`t3 --version\` prints ${version} and that \`which -a t3\` lists no older t3 first, then run \`t3 service install\`.`,
-        "`t3 service update` only repairs the service with whichever CLI runs it.",
+        `Check that \`gedcode --version\` prints ${version} and that \`which -a gedcode\` lists no older GedCode first, then run \`gedcode service install\`.`,
+        "`gedcode service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
     };
   }
@@ -60,7 +74,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `This database has migrations that t3@${version} does not know: ${newer.join(", ")}. A newer build wrote them, and running t3@${version} on this database is not safe. Stay on the newer release, or wait for a release that includes these migrations.`,
+      reason: `This database has migrations that GedCode ${version} does not know: ${newer.join(", ")}. A newer build wrote them, and running GedCode ${version} on this database is not safe. Stay on the newer release, or wait for a release that includes these migrations.`,
     };
   }
 
@@ -79,7 +93,7 @@ export function runServicePreflight(input: {
   return { status: "ready", version, launcherProtocol };
 }
 
-export function decodeServicePreflightResult(
+function decodeServicePreflightResult(
   value: unknown,
   launcherProtocol: SupportedLauncherProtocol,
 ): ServicePreflightResult | undefined {
@@ -103,3 +117,57 @@ export function decodeServicePreflightResult(
   }
   return undefined;
 }
+
+/** Asks a staged runtime whether it can run on this database under this launcher protocol. */
+export const runStagedServicePreflight = Effect.fn("cloud.service_preflight.run_staged")(
+  function* (input: {
+    readonly runner: ProcessRunner.ProcessRunner["Service"];
+    readonly runtime: PinnedRuntimePaths;
+    readonly targetVersion: string;
+    readonly databasePath: string;
+    readonly launcherProtocol: SupportedLauncherProtocol;
+  }) {
+    const step = "running the staged service preflight";
+    const command = pinnedRuntimeCommand(input.runtime);
+    const result = yield* input.runner
+      .run({
+        command: command.command,
+        args: [
+          ...command.args,
+          "__service-preflight",
+          "--database-path",
+          input.databasePath,
+          "--launcher-protocol",
+          String(input.launcherProtocol),
+        ],
+        timeout: PREFLIGHT_TIMEOUT,
+      })
+      .pipe(Effect.mapError((cause) => new PinnedRuntimeInstallError({ step, cause })));
+    if (result.code !== 0) {
+      return yield* new PinnedRuntimeInstallError({
+        step,
+        exitCode: Number(result.code),
+        stdoutLength: result.stdout.length,
+        stderrLength: result.stderr.length,
+      });
+    }
+    const parsed = yield* decodePreflightJson(result.stdout.trim()).pipe(
+      Effect.mapError(
+        (cause) =>
+          new PinnedRuntimeInstallError({ step: "decoding the staged service preflight", cause }),
+      ),
+    );
+    const preflight = decodeServicePreflightResult(parsed, input.launcherProtocol);
+    if (preflight === undefined || preflight.version !== input.targetVersion) {
+      return yield* new PinnedRuntimeInstallError({
+        step: "verifying the staged service preflight",
+      });
+    }
+    if (preflight.status === "blocked") {
+      return yield* new PinnedRuntimePreflightBlockedError({
+        version: input.targetVersion,
+        reason: preflight.reason,
+      });
+    }
+  },
+);

@@ -38,7 +38,8 @@ Role children        planner / implementer / verifier, shared or isolated checko
 
 Leads run in parallel without colliding, because each owns a private checkout. Within a lead, the
 children are delegated tasks, so you can watch them, inspect them and cancel them from the
-UI. Children share the lead's checkout by default; an isolated task gets a private worktree from
+UI. Open **Subagents** in the right panel to follow the delegated threads beside the parent.
+Children share the lead's checkout by default; an isolated task gets a private worktree from
 the parent commit. Uncommitted changes are excluded from that worktree.
 
 There is no state machine. A typo fix delegates nothing; a refactor might delegate a planner, two

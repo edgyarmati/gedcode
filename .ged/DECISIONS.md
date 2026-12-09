@@ -803,3 +803,21 @@ GitVcsDriver worktree listing), the case-insensitive filesystem
 (ClaudeSkills `PSTACK`, DesktopLinuxUrlHandler icon spellings), bsdtar and the slower concurrent
 launch in `packages/ssh`, macOS `sh`, and editors installed on the machine (externalLauncher).
 Pointing `TMPDIR` at a case-sensitive APFS image with no symlink in its path clears the first two.
+
+## 2026-12-09 — Integrate the December 9 upstream nightly
+
+Use the published nightly `c3f945a901735bfe5ac7060e6675bab1b9cc4126` to include remote browser
+previews, durable workflows, multi-repository projects, Subagents, thread groups, and desktop
+pop-outs in one sync. Keep both upstream native clients out of the build workspace. The standard
+Vite+ workspace excludes their tests as well, so web and desktop contributors do not need either
+native toolchain. The `Mobile Nitro CD` workflow is upstream-only. The two new EAS build workflows
+are reusable workflows called by upstream’s mobile release jobs.
+
+The SQLite initializer takes upstream’s compacted snapshot, normalizes Ged v0.4 state on the
+snapshot, and publishes it without replacing an existing V2 database. The source stays read-only.
+Keep the existing Grok identifier in the land gate for verdicts from older linked environments.
+Taking it out would change the bytes of a released stock gate.
+
+Keep the upstream resume checks in the desktop update service and the client-side subagent layout.
+Ged supplies Sparkle through the existing updater interface and keeps its current feed trust anchor.
+The workflow runtime and its approvals run alongside the Ged review policy and land gate.

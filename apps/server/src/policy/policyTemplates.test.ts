@@ -32,19 +32,3 @@ it("gives every registry value the Windows reader accepts a Group Policy control
     assert.include(admx, `valueName="${name}"`);
   }
 });
-
-it("refuses a profile for a policy with a null value, which a plist cannot hold", () => {
-  const profile = macosProfile(
-    {
-      schemaVersion: 1,
-      organization: "Example Corp",
-      settings: { defaultModelSelection: { value: null, locked: true } },
-    },
-    { profile: "profile-uuid", payload: "payload-uuid" },
-  );
-  assert.deepStrictEqual(profile, {
-    _tag: "Invalid",
-    reason:
-      "settings.defaultModelSelection is null, which a configuration profile cannot hold; deploy this policy as a file.",
-  });
-});

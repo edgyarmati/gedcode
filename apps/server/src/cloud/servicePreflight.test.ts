@@ -30,7 +30,7 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   expect(reason).toContain(
     "install GedCode 9.8.7 from https://github.com/edgyarmati/gedcode/releases",
   );
-  expect(reason).toContain("`t3 service install`");
+  expect(reason).toContain("`gedcode service install`");
   expect(reason).toContain("t3 --version");
   expect(reason).toContain("which -a t3");
 });
