@@ -821,3 +821,7 @@ Taking it out would change the bytes of a released stock gate.
 Keep the upstream resume checks in the desktop update service and the client-side subagent layout.
 Ged supplies Sparkle through the existing updater interface and keeps its current feed trust anchor.
 The workflow runtime and its approvals run alongside the Ged review policy and land gate.
+
+Use the shared runtime prompt to remind agents to follow each repository’s branch, commit-message,
+and PR-title conventions. This reaches projects before Ged setup and lets each repository define
+its own style.

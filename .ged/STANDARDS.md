@@ -102,6 +102,7 @@ The whole modified surface, which a PR must justify adding to:
 | `apps/web/src/components/CommandPalette.tsx`                                    | +11     | Command palette entry point for Ged setup                         |
 | `apps/web/src/components/chat/ChatHeader.tsx`                                   | +6      | Ged status beside the project name; opens setup                   |
 | `packages/provider-core/src/server/orchestrationInstructions.ts`                | +6/−2   | Per-turn agent instructions carry Ged's (`gedInstructions.ts`)    |
+| `packages/provider-core/src/server/runtimeInstructions.ts`                      | +1      | Nudges agents toward the repo’s commit and PR naming conventions  |
 
 The Claude metering backport is retired at upstream `30084f0018c5751a07291222e8d04e16d513700a`: upstream now owns the shared process-environment merge in `ClaudeHome.ts`, including settings entrypoint precedence and inherited-session cleanup. Do not restore the duplicate Ged helper.
 
