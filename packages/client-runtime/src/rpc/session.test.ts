@@ -382,6 +382,36 @@ describe("RpcSessionFactory", () => {
     }),
   );
 
+  it.effect("sends the GedCode release repository when staging through a normal session", () =>
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory();
+      const session = yield* factory.connect(PREPARED);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      yield* completeInitialConfig(socket);
+      const stage = yield* Effect.forkChild(
+        session.client[WS_METHODS.serverUpdateServer]({ targetVersion: "1.1.0", stageOnly: true }),
+      );
+      const request = yield* awaitRequest(socket, 1);
+      expect(request).toMatchObject({
+        tag: WS_METHODS.serverUpdateServer,
+        payload: {
+          targetVersion: "1.1.0",
+          stageOnly: true,
+          releaseRepository: "edgyarmati/gedcode",
+        },
+      });
+      socket.serverMessage(
+        encodeJson({
+          _tag: "Exit",
+          requestId: request.id,
+          exit: { _tag: "Success", value: { targetVersion: "1.1.0", method: "boot-service" } },
+        }),
+      );
+      yield* Fiber.join(stage);
+    }),
+  );
+
   it.effect("counts every inbound frame, including ones that answer no request", () =>
     Effect.gen(function* () {
       const { factory, sockets } = yield* makeFactory();

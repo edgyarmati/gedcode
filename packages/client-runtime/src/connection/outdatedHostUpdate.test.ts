@@ -251,8 +251,11 @@ describe("updateOutdatedHost", () => {
       );
 
       expect(sockets[0]?.url).not.toContain("orchestrationProtocol");
-      expect(sockets[0]?.requests.map((request) => request.tag)).toEqual([
-        WS_METHODS.serverUpdateServer,
+      expect(sockets[0]?.requests).toMatchObject([
+        {
+          tag: WS_METHODS.serverUpdateServer,
+          payload: { targetVersion: "0.0.46", releaseRepository: "edgyarmati/gedcode" },
+        },
       ]);
       expect(result.targetVersion).toBe("0.0.46");
       expect(calls).toEqual(["compatibility:clear", "enabled:true"]);
@@ -427,8 +430,11 @@ describe("updateOutdatedHost", () => {
       );
 
       expect(sockets[0]?.url).not.toContain("orchestrationProtocol");
-      expect(sockets[0]?.requests.map((request) => request.tag)).toEqual([
-        WS_METHODS.serverUpdateServerWithProgress,
+      expect(sockets[0]?.requests).toMatchObject([
+        {
+          tag: WS_METHODS.serverUpdateServerWithProgress,
+          payload: { targetVersion: "0.0.46", releaseRepository: "edgyarmati/gedcode" },
+        },
       ]);
       expect(stages).toEqual(["downloading", "resuming"]);
       expect(result.targetVersion).toBe("0.0.46");

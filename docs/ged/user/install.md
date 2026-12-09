@@ -61,6 +61,9 @@ GedCode checks for updates itself and installs them in the app after you confirm
 release notes are on [GitHub Releases](https://github.com/edgyarmati/gedcode/releases). For background
 on how updates work, see [Sparkle updates](../sparkle-updates.md).
 
+If you use the T3 Code mobile app with GedCode, update from GedCode on the host. The mobile app's
+update list comes from T3 Code's releases.
+
 ## Next steps
 
 - [Permission modes](./permission-modes.md): choose when agents ask before acting.
