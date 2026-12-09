@@ -812,4 +812,6 @@ alone does not identify a GedCode release. The shared GedCode RPC client include
 both normal and recovery update requests. The server requires it before starting any update work.
 Keep the field optional in the wire schema so older clients receive an instruction to update on the
 host. Pairing permissions still govern who may update. Boot-service updates confirm that the configured
-release feed lists the archive even when the target runtime is already cached.
+release feed lists the archive when downloading it. The default feed can be unavailable after a runtime
+is staged, so activation reuses the staged runtime without fetching the release again. Managed mirrors
+retain their publication checks.

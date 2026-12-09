@@ -98,7 +98,7 @@ The whole modified surface, which a PR must justify adding to:
 | `packages/client-runtime/src/state/commandPermissions.test.ts`                  | +35     | Destination-scoped Ged setup authorization regression            |
 | `apps/server/src/provider/{AgentContextBudget.test.ts,agentContextBudget.json}` | small   | Measures the real Ged tool and instruction payload               |
 | `apps/server/src/ws.ts`                                                         | +3      | Spreads `ged/GedRpcHandlers.ts` into the WebSocket handlers      |
-| `apps/server/src/cloud/selfUpdate.ts`                                           | +7/−1   | Requires the GedCode release source for remote update requests   |
+| `apps/server/src/cloud/selfUpdate.ts`                                           | +6      | Requires the GedCode release source for remote update requests   |
 | `packages/contracts/src/server.ts`                                              | +2      | Optional release repository in a remote update request           |
 | `packages/client-runtime/src/rpc/protocol.ts`                                   | small   | Adds the GedCode release source to normal and recovery updates   |
 | `apps/web/src/routes/__root.tsx`                                                | +3      | Mounts the Ged setup dialog host                                 |

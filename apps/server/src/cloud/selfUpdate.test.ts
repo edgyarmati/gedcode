@@ -221,38 +221,29 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       }),
   );
 
-  it.effect.each([{ cached: false }, { cached: true }])(
-    "refuses an unavailable release before preflight or restart (cached: $cached)",
-    ({ cached }) =>
-      Effect.gen(function* () {
-        const urls: string[] = [];
-        const { selfUpdate, order, baseDir } = yield* makeHarness({
-          httpClient: HttpClient.make((request) =>
-            Effect.sync(() => {
-              urls.push(request.url);
-              return HttpClientResponse.fromWeb(request, new Response(null, { status: 404 }));
-            }),
-          ),
-        });
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const version = "1.1.0";
-        const versionDir = path.join(baseDir, "runtime", "versions", version);
-        if (cached) {
-          yield* fs.makeDirectory(versionDir, { recursive: true });
-          yield* fs.writeFileString(path.join(versionDir, "t3"), "#!/bin/sh\n");
-          yield* fs.writeFileString(path.join(versionDir, ".install-complete"), `${version}\n`);
-        }
-        expect(yield* selfUpdate.update(gedUpdate).pipe(Effect.result)).toMatchObject({
-          _tag: "Failure",
-          failure: { reason: expect.stringContaining("HTTP 404") },
-        });
-        expect(urls).toEqual([
-          "https://github.com/edgyarmati/gedcode/releases/download/v1.1.0/SHA256SUMS",
-        ]);
-        expect(order).toEqual([]);
-        expect(yield* fs.exists(versionDir)).toBe(cached);
-      }),
+  it.effect("refuses an unavailable release before preflight or restart", () =>
+    Effect.gen(function* () {
+      const urls: string[] = [];
+      const { selfUpdate, order, baseDir } = yield* makeHarness({
+        httpClient: HttpClient.make((request) =>
+          Effect.sync(() => {
+            urls.push(request.url);
+            return HttpClientResponse.fromWeb(request, new Response(null, { status: 404 }));
+          }),
+        ),
+      });
+      expect(yield* selfUpdate.update(gedUpdate).pipe(Effect.result)).toMatchObject({
+        _tag: "Failure",
+        failure: { reason: expect.stringContaining("HTTP 404") },
+      });
+      expect(urls).toEqual([
+        "https://github.com/edgyarmati/gedcode/releases/download/v1.1.0/SHA256SUMS",
+      ]);
+      expect(order).toEqual([]);
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      expect(yield* fs.exists(path.join(baseDir, "runtime", "versions", "1.1.0"))).toBe(false);
+    }),
   );
 
   it.effect.each([
@@ -439,14 +430,16 @@ it.layer(NodeServices.layer)("server self update", (it) => {
 
   it.effect("stages the runtime without asking the launcher to restart", () =>
     Effect.gen(function* () {
-      const { selfUpdate, order } = yield* makeHarness();
+      const { selfUpdate, order, urls } = yield* makeHarness();
       expect(yield* selfUpdate.update({ ...gedUpdate, stageOnly: true })).toEqual({
         targetVersion: "1.1.0",
         method: "boot-service",
       });
       expect(order).toEqual(["download", "extract", "preflight"]);
+      const stagedRequests = [...urls];
       expect((yield* selfUpdate.update(gedUpdate)).updateId).toBe("launcher-id");
       expect(order).toEqual(["download", "extract", "preflight", "preflight", "accept"]);
+      expect(urls).toEqual(stagedRequests);
     }),
   );
 
