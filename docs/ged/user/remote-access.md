@@ -1,10 +1,19 @@
 # Remote access
 
-Connect a browser (including one on your phone) or another desktop app to GedCode running on a
-different machine. That machine must stay running and reachable while you work.
+Connect from a browser, another desktop app, or the T3 Code app on your iPhone. The machine running
+GedCode must stay running and reachable while you work.
 
 Remote access in GedCode is direct: over your local network, Tailscale, or SSH. There is no hosted
 relay or hosted web app.
+
+## Use the T3 Code iPhone app
+
+In the T3 Code app, choose **Add environment** and scan a direct pairing QR code from GedCode. Use
+[your local network](#pair-over-a-lan-or-private-network) or [Tailscale HTTPS](#tailscale-https) to
+reach the host. Make [GedCode updates](./install.md#updating) on the host.
+
+A dedicated GedCode mobile app is planned. Compatibility with the T3 Code app may change as either
+project releases updates.
 
 ## Pair over a LAN or private network
 

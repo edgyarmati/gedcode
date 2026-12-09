@@ -53,7 +53,7 @@ Using GedCode:
 - [Set up Ged in a project](./docs/ged/user/ged-setup.md)
 - [Permission modes](./docs/ged/user/permission-modes.md)
 - [Keyboard shortcuts](./docs/ged/user/keybindings.md)
-- [Remote access from another machine or your phone's browser](./docs/ged/user/remote-access.md)
+- [Remote access from another machine or your phone](./docs/ged/user/remote-access.md)
 - [Connect Claude Code, Codex, ChatGPT and other agents over MCP](./docs/ged/user/outside-agents.md)
 - [Source control integrations](./docs/ged/user/source-control.md)
 - [Managed policy for administrators](./docs/ged/user/managed-policy.md)

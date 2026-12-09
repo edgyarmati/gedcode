@@ -1535,6 +1535,8 @@ export class ServerNpmReleaseError extends Schema.TaggedError<ServerNpmReleaseEr
 }
 
 export const ServerSelfUpdateInput = Schema.Struct({
+  /** Release repository used by the client, absent on older clients. */
+  releaseRepository: Schema.optionalKey(TrimmedNonEmptyString),
   /** Exact npm version, never a dist-tag, so server and client agree on the request. */
   targetVersion: TrimmedNonEmptyString,
   /** Desktop-managed hosts move their app to this update track first. Sent only for a track switch. */
