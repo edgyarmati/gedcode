@@ -124,6 +124,9 @@ constant swap; none changes behavior beyond the name, origin, or path it carries
 `apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx` uses the branding download URL
 for the install prompt in the empty device list.
 
+`apps/server/src/feedback/FeedbackReport.ts` accepts GedCode CLI command names through the same
+exact command allowlist used upstream. Arguments and unknown commands resolve to `general`.
+
 The same rule shapes CI. Upstream's workflows are **not** edited: the ones that cannot run here —
 Blacksmith runners, T3's Cloudflare and hosting credentials, the dropped mobile app, T3's
 contribution process — are disabled in repository settings, and our gate is a new file,

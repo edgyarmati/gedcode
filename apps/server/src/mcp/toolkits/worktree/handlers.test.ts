@@ -11,6 +11,7 @@ import {
   type ProviderInteractionMode,
   ProviderInstanceId,
   type RuntimeMode,
+  T3_PROJECT_FILE_NAME,
   ThreadId,
   type WorktreeMcpHandoffResult,
 } from "@t3tools/contracts";
@@ -209,7 +210,7 @@ const handoffFrom = <A, E>(
         ),
       writeLayout: fileSystem
         .writeFileString(
-          path.join(project, "t3.json"),
+          path.join(project, T3_PROJECT_FILE_NAME),
           JSON.stringify({
             worktreeLayout: {
               create: `touch "${marker}" && git worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH"`,

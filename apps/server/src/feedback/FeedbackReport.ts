@@ -240,6 +240,8 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
  */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (T3_CLI_COMMANDS.includes(subject)) return subject;
+  const upstreamCommand = subject.replace(/^gedcode(?= |$)/u, "t3");
+  if (T3_CLI_COMMANDS.includes(subject) || T3_CLI_COMMANDS.includes(upstreamCommand))
+    return subject;
   return resolveT3ToolName(subject, toolNames) ?? "general";
 };
