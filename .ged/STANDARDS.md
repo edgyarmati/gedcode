@@ -75,6 +75,7 @@ The whole modified surface, which a PR must justify adding to:
 | `apps/server/src/mcp/McpHttpServer.ts`                                          | 25      | The only assembly point for MCP toolkits                          |
 | `.github/pull_request_template.md`                                              | +16/−24 | Upstream's is written for outside contributors                    |
 | `vite.config.ts`                                                                | +2/−7   | Excludes both native mobile apps from root test discovery         |
+| `scripts/i18n-check.ts`                                                         | +1/−1   | Checks catalogs for apps installed in the GedCode workspace       |
 | `pnpm-workspace.yaml`                                                           | 10      | Excludes both native mobile apps and configures the Sparkle build |
 | `knip.jsonc`                                                                    | 56      | Scopes the export audit off mobile-only upstream exports          |
 | `pnpm-lock.yaml`                                                                | gen     | Generated; regenerate on conflict, never merge by hand            |
@@ -126,6 +127,8 @@ for the install prompt in the empty device list.
 
 `apps/server/src/feedback/FeedbackReport.ts` accepts GedCode CLI command names through the same
 exact command allowlist used upstream. Arguments and unknown commands resolve to `general`.
+`packages/shared/src/otelEnvironment.ts` keeps `isCiEnvironment` local to relay tracing because
+GedCode's product analytics uses explicit opt-in.
 
 The same rule shapes CI. Upstream's workflows are **not** edited: the ones that cannot run here —
 Blacksmith runners, T3's Cloudflare and hosting credentials, the dropped mobile app, T3's

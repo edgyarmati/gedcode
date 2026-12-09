@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 
 import { gedSetupStatus } from "../../state/ged";
 import { useFilesystemReadAccess } from "../../state/filesystem";
@@ -21,6 +22,7 @@ export function GedStatusPill({
   readonly cwd: string;
   readonly projectName: string;
 }) {
+  const gt = useGT();
   const access = useFilesystemReadAccess(environmentId);
   const status = useEnvironmentQuery(
     access.canReadFiles ? gedSetupStatus({ environmentId, input: { cwd } }) : null,
@@ -43,17 +45,20 @@ export function GedStatusPill({
           {setUp ? (
             <>
               <span className="size-1.5 shrink-0 rounded-full bg-success" />
-              Ged
+              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Ged is the project workflow's name. */}
+              {"Ged"}
             </>
           ) : (
             <>
               <span className="size-1.5 shrink-0 rounded-full border border-muted-foreground/60" />
-              Set up Ged
+              <T>Set up Ged</T>
             </>
           )}
         </TooltipTrigger>
         <TooltipPopup side="top">
-          {setUp ? `${projectName} uses Ged` : `Add Ged's starter files to ${projectName}`}
+          {setUp
+            ? gt`${{ projectName }} uses Ged`
+            : gt`Add Ged's starter files to ${{ projectName }}`}
         </TooltipPopup>
       </Tooltip>
     </WorkspaceBreadcrumbItem>

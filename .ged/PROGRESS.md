@@ -648,3 +648,14 @@ carries Ged policy in its own 3,249-byte section, below Codex’s 4,000-byte lim
 
 Regenerated the workspace lockfile with Node 26.14.0 and pnpm 12.26.0. Neither native mobile client
 is installed in the workspace. The app builds and checks use isolated state and release output.
+
+PR #108's first CI run found stale GedCode identity fixtures and Muse replay prompts, an outdated
+project file schema, and an upstream CLI feedback allowlist that grouped GedCode commands under
+`general`. The worktree and teardown tests now load `gedcode.json`, the replay recordings include
+the naming reminder, and the allowlist recognizes the corresponding `gedcode` commands. All 280
+focused server tests and eight Muse replays passed locally. The approved `agent-context-increase`
+label cleared the context budget workflow.
+
+Ged setup copy now uses the web translation pipeline, including the palette search label and
+the setup toast. Catalog checks cover the installed web and desktop apps. Knip retains the export
+audit with file-scoped exceptions for exports used only by the two excluded native apps.

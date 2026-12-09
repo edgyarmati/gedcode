@@ -7188,9 +7188,7 @@
   "809d74fd98dd8b0f": "Check out feature branch & continue",
   "cfb1a85746fe42a4": "Starring…",
   "567b7f461cf778d0": "Thanks for the star!",
-  "db949852ac5b4c41": "It really helps T3 Code grow.",
   "3c5be802ccc64b05": "Open GitHub",
-  "dd3a8796f47ecdb8": "Enjoying T3 Code?",
   "99020a2649fd8ba8": "Give us a star on GitHub to let us know!",
   "0bd1b8f50cb4b363": "Star on GitHub",
   "a9c009ddc444e832": "Dismiss",
@@ -12980,16 +12978,6 @@
   ],
   "e91952ce5869d80c": "now",
   "216ab7514aea1d61": "Start without an agent",
-  "b089e0792d542bed": [
-    "T3 Code collects pseudonymous product usage data to improve the app. To opt out, see the",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "privacy policy"
-    },
-    "."
-  ],
   "b33f35083757b42c": [
     "See the",
     " ",
@@ -17511,10 +17499,6 @@
   "0be6b2546df12f66": "Stop",
   "7dbd7e8943e8931f": "Opening microphone…",
   "efa31f38b611e912": "Could not play this recording. Try recording again.",
-  "5e863511e8af63b1": "iPhone and iPad",
-  "9c44d877725e13a7": "Connect to your server from your phone or tablet.",
-  "a70037f5ab490816": [["store"], " link"],
-  "cdcdc54a444a3636": "Scan with your phone camera.",
   "3f2d35c74165d3fb": [
     "We do not recommend managing multiple ",
     {
@@ -18931,9 +18915,7 @@
     ["organization"],
     ". Some settings and features follow its policy."
   ],
-  "f21837892a7c1322": "See your agents, import projects, and set up your phone.",
   "4caaafb5bd6e5556": "Legal",
-  "3f03f3e80b3c8c28": "How we handle your data, including the pseudonymous product usage data T3 Code collects.",
   "839480a750be0623": ["How we handle your data. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Notices for dependencies, assets, and optional tools used by T3 Code.",
   "e39a57514be028e9": "Review",
@@ -20865,8 +20847,6 @@
   "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease",
   "57e546f4a6e5972e": "t3 command",
   "53950e7deed2d40e": "cli terminal shell path install command line",
-  "91b2507cf21becbe": "Mobile app",
-  "9fd00997254ee3c0": "phone tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Welcome page",
   "52cc0414cbdbfbcf": "onboarding setup first run getting started agents import projects",
   "c3bdc69d53bbc007": "Privacy policy",
@@ -21011,7 +20991,6 @@
   "5d79960ab601b701": "Choose shortcut",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
-  "18600b36873c0a35": "T3 Code home",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -22882,5 +22861,70 @@
   "56a3cb02e961194c": "No subagents yet",
   "1108860eb12b1a2c": "Open subagents, pull requests, and changes panels proactively",
   "5343a6d5a58c9fee": "Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
-  "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion"
+  "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion",
+  "284cedfd334f06e1": ["Ged is set up in ", ["projectName"]],
+  "e15e4e9fc89e4d8c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Added ", ["count"], " starter file."],
+        "other": ["Added ", ["count"], " starter files."]
+      }
+    ]
+  ],
+  "06093982f3e55398": "Setting up…",
+  "b400c2c4fdb9395e": "Set up Ged",
+  "de5ad860b2198c1d": "Set up Ged",
+  "3579b2dc1330a269": [
+    "Adds the starter ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": ".ged/"
+    },
+    " files ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " lacks: project memory, standards, a plan index, and the land gate. Existing files are never changed."
+  ],
+  "b4ad1b956748562c": "Checking the project…",
+  "1c4ef7ea132d3c9f": "Ged is already set up here. Nothing to add.",
+  "875bf5664fe97c71": "These files will be added:",
+  "b928701477ef04a1": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " already present and left as they are."
+  ],
+  "555b92118f73307f": [["projectName"], " uses Ged"],
+  "796a1ee12d4872ac": ["Add Ged's starter files to ", ["projectName"]],
+  "9f11ed21d4a48133": ["Set up Ged in ", ["projectName"]],
+  "898ad53199002c23": [
+    "Set up Ged in",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "a0a06eb6ab8df036": [
+    "Adds the starter ",
+    ["starterDir"],
+    " files this project lacks, so agents plan, verify and land work the Ged way here. Shows what it will add first and never changes existing files."
+  ],
+  "a9812d36f42d04b4": "Set up…",
+  "eb73ccf45d557b17": "It really helps GedCode grow.",
+  "82630b583738b64a": "Enjoying GedCode?",
+  "ecb52f0adaf37909": "GedCode collects no usage data.",
+  "797e1de9bb2deae5": "See your agents and import projects.",
+  "055ed9c0f9770e0a": "How we handle your data. GedCode collects no usage data.",
+  "c4683ae1c522240f": "GedCode home"
 }

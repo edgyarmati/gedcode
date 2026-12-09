@@ -7322,9 +7322,7 @@
   "809d74fd98dd8b0f": "Fazer checkout do branch de feature e continuar",
   "cfb1a85746fe42a4": "Dando estrela…",
   "567b7f461cf778d0": "Obrigado pela estrela!",
-  "db949852ac5b4c41": "Isso ajuda muito o T3 Code a crescer.",
   "3c5be802ccc64b05": "Abrir o GitHub",
-  "dd3a8796f47ecdb8": "Está gostando do T3 Code?",
   "99020a2649fd8ba8": "Dê uma estrela no GitHub para nos contar!",
   "0bd1b8f50cb4b363": "Dar estrela no GitHub",
   "a9c009ddc444e832": "Dispensar",
@@ -13230,16 +13228,6 @@
   ],
   "e91952ce5869d80c": "agora",
   "216ab7514aea1d61": "Começar sem agente",
-  "b089e0792d542bed": [
-    "O T3 Code coleta dados de uso do produto pseudonimizados para melhorar o app. Para recusar, consulte a",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "política de privacidade"
-    },
-    "."
-  ],
   "b33f35083757b42c": [
     "Consulte a",
     " ",
@@ -17756,10 +17744,6 @@
   "0be6b2546df12f66": "Parar",
   "7dbd7e8943e8931f": "Abrindo microfone…",
   "efa31f38b611e912": "Não foi possível reproduzir esta gravação. Tente gravar novamente.",
-  "5e863511e8af63b1": "iPhone e iPad",
-  "9c44d877725e13a7": "Conecte-se ao seu servidor pelo celular ou tablet.",
-  "a70037f5ab490816": ["Link da ", ["store"]],
-  "cdcdc54a444a3636": "Escaneie com a câmera do celular.",
   "3f2d35c74165d3fb": [
     "Não recomendamos gerenciar várias contas ",
     {
@@ -19181,9 +19165,7 @@
     ["organization"],
     ". Algumas configurações e recursos seguem a política dela."
   ],
-  "f21837892a7c1322": "Veja seus agentes, importe projetos e configure seu celular.",
   "4caaafb5bd6e5556": "Jurídico",
-  "3f03f3e80b3c8c28": "Como tratamos seus dados, incluindo os dados de uso do produto pseudonimizados que o T3 Code coleta.",
   "839480a750be0623": ["Como tratamos seus dados. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Avisos de dependências, recursos e ferramentas opcionais usados pelo T3 Code.",
   "e39a57514be028e9": "Revisar",
@@ -21149,8 +21131,6 @@
   "44d8a71d6a8af6ff": "canal de versões estável latest nightly pré-lançamento",
   "57e546f4a6e5972e": "Comando t3",
   "53950e7deed2d40e": "cli terminal shell path instalar linha de comando",
-  "91b2507cf21becbe": "App móvel",
-  "9fd00997254ee3c0": "celular tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Página de boas-vindas",
   "52cc0414cbdbfbcf": "integração configuração primeira execução primeiros passos agentes importar projetos",
   "c3bdc69d53bbc007": "Política de privacidade",
@@ -21299,7 +21279,6 @@
   "5d79960ab601b701": "Escolher atalho",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
-  "18600b36873c0a35": "Início do T3 Code",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -23184,5 +23163,71 @@
   "56a3cb02e961194c": "Nenhum subagente ainda",
   "1108860eb12b1a2c": "Abrir os painéis de subagentes, pull requests e alterações proativamente",
   "5343a6d5a58c9fee": "Abre primeiro os subagentes ativos e os pull requests vinculados. Caso contrário, abre Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
-  "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão"
+  "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão",
+  "284cedfd334f06e1": ["O Ged está configurado em ", ["projectName"]],
+  "e15e4e9fc89e4d8c": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": [["count"], " arquivos iniciais adicionados."],
+        "one": [["count"], " arquivo inicial adicionado."],
+        "other": [["count"], " arquivos iniciais adicionados."]
+      }
+    ]
+  ],
+  "06093982f3e55398": "Configurando…",
+  "b400c2c4fdb9395e": "Configurar o Ged",
+  "de5ad860b2198c1d": "Configurar o Ged",
+  "3579b2dc1330a269": [
+    "Adiciona os arquivos iniciais de ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": ".ged/"
+    },
+    " que faltam em ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ": memória do projeto, padrões, um índice de planos e a verificação antes da integração. Os arquivos existentes não são alterados."
+  ],
+  "b4ad1b956748562c": "Verificando o projeto…",
+  "1c4ef7ea132d3c9f": "O Ged já está configurado aqui. Não há nada a adicionar.",
+  "875bf5664fe97c71": "Estes arquivos serão adicionados:",
+  "b928701477ef04a1": [
+    "Arquivos existentes que serão mantidos sem alterações: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "555b92118f73307f": [["projectName"], " usa o Ged"],
+  "796a1ee12d4872ac": ["Adicionar os arquivos iniciais do Ged a ", ["projectName"]],
+  "9f11ed21d4a48133": ["Configurar o Ged em ", ["projectName"]],
+  "898ad53199002c23": [
+    "Configurar o Ged em ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "a0a06eb6ab8df036": [
+    "Adiciona os arquivos iniciais de ",
+    ["starterDir"],
+    " que faltam neste projeto para que os agentes possam planejar, verificar e integrar o trabalho conforme o fluxo do Ged. Mostra primeiro o que será adicionado e nunca altera os arquivos existentes."
+  ],
+  "a9812d36f42d04b4": "Configurar…",
+  "eb73ccf45d557b17": "Isso ajuda muito o GedCode a crescer.",
+  "82630b583738b64a": "Está gostando do GedCode?",
+  "ecb52f0adaf37909": "O GedCode não coleta dados de uso.",
+  "797e1de9bb2deae5": "Veja seus agentes e importe projetos.",
+  "055ed9c0f9770e0a": "Como tratamos seus dados. O GedCode não coleta dados de uso.",
+  "c4683ae1c522240f": "Início do GedCode"
 }

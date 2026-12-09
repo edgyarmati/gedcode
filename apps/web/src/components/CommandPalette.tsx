@@ -1571,11 +1571,14 @@ function OpenCommandPaletteDialog(props: {
 
     if (activeProjectTitle && currentProjectEnvironmentId && currentProjectCwd) {
       actionItems.push(
-        gedSetupPaletteItem({
-          environmentId: currentProjectEnvironmentId,
-          cwd: currentProjectCwd,
-          projectName: activeProjectTitle,
-        }),
+        gedSetupPaletteItem(
+          {
+            environmentId: currentProjectEnvironmentId,
+            cwd: currentProjectCwd,
+            projectName: activeProjectTitle,
+          },
+          messages,
+        ),
       );
     }
   }

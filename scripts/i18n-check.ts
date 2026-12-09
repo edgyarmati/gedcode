@@ -5,7 +5,8 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
 
-const APPS = ["apps/web", "apps/mobile", "apps/desktop"];
+// The native mobile apps are excluded from the GedCode workspace.
+const APPS = ["apps/web", "apps/desktop"];
 const root = NodePath.resolve(import.meta.dirname, "..");
 let failed = false;
 

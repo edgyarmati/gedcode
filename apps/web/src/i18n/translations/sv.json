@@ -7261,9 +7261,7 @@
   "809d74fd98dd8b0f": "Checka ut funktionsgren och fortsätt",
   "cfb1a85746fe42a4": "Stjärnmärker…",
   "567b7f461cf778d0": "Tack för stjärnan!",
-  "db949852ac5b4c41": "Det hjälper verkligen T3 Code att växa.",
   "3c5be802ccc64b05": "Öppna GitHub",
-  "dd3a8796f47ecdb8": "Gillar du T3 Code?",
   "99020a2649fd8ba8": "Ge oss en stjärna på GitHub och berätta det!",
   "0bd1b8f50cb4b363": "Stjärnmärk på GitHub",
   "a9c009ddc444e832": "Stäng",
@@ -13131,16 +13129,6 @@
   ],
   "e91952ce5869d80c": "nu",
   "216ab7514aea1d61": "Starta utan agent",
-  "b089e0792d542bed": [
-    "T3 Code samlar in pseudonyma produktanvändningsdata för att förbättra appen. Se",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "integritetspolicyn"
-    },
-    " för att välja bort det."
-  ],
   "b33f35083757b42c": [
     "Se",
     " ",
@@ -17623,10 +17611,6 @@
   "0be6b2546df12f66": "Stoppa",
   "7dbd7e8943e8931f": "Öppnar mikrofonen…",
   "efa31f38b611e912": "Kunde inte spela upp inspelningen. Försök spela in igen.",
-  "5e863511e8af63b1": "iPhone och iPad",
-  "9c44d877725e13a7": "Anslut till din server från din telefon eller surfplatta.",
-  "a70037f5ab490816": ["Länk till ", ["store"]],
-  "cdcdc54a444a3636": "Skanna med telefonens kamera.",
   "3f2d35c74165d3fb": [
     "Vi rekommenderar inte att du hanterar flera ",
     {
@@ -19046,9 +19030,7 @@
     ["organization"],
     ". Vissa inställningar och funktioner följer dess policy."
   ],
-  "f21837892a7c1322": "Se dina agenter, importera projekt och konfigurera din telefon.",
   "4caaafb5bd6e5556": "Juridiskt",
-  "3f03f3e80b3c8c28": "Hur vi hanterar dina data, inklusive de pseudonyma produktanvändningsdata som T3 Code samlar in.",
   "839480a750be0623": ["Hur vi hanterar dina data. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Meddelanden för beroenden, resurser och valfria verktyg som T3 Code använder.",
   "e39a57514be028e9": "Granska",
@@ -21016,8 +20998,6 @@
   "44d8a71d6a8af6ff": "versionskanal stabil latest nightly förhandsversion",
   "57e546f4a6e5972e": "Kommandot t3",
   "53950e7deed2d40e": "cli terminal skal sökväg installera kommandorad",
-  "91b2507cf21becbe": "Mobilapp",
-  "9fd00997254ee3c0": "telefon surfplatta iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Välkomstsida",
   "52cc0414cbdbfbcf": "introduktion konfiguration första start kom igång agenter importera projekt",
   "c3bdc69d53bbc007": "Integritetspolicy",
@@ -21168,7 +21148,6 @@
   "5d79960ab601b701": "Välj kortkommando",
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
-  "18600b36873c0a35": "T3 Code start",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -23017,5 +22996,70 @@
   "56a3cb02e961194c": "Inga subagenter ännu",
   "1108860eb12b1a2c": "Öppna panelerna för subagenter, pull requests och ändringar proaktivt",
   "5343a6d5a58c9fee": "Öppna aktiva subagenter och länkade pull requests först. Annars öppnas Ändringar för redigeringar av minst 3 filer eller 50 rader.",
-  "03f05e395eb0ecad": "proaktiv öppna automatiskt subagenter agenter diff pull request pr högerpanel agent slutförd"
+  "03f05e395eb0ecad": "proaktiv öppna automatiskt subagenter agenter diff pull request pr högerpanel agent slutförd",
+  "284cedfd334f06e1": ["Ged är konfigurerat i ", ["projectName"]],
+  "e15e4e9fc89e4d8c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " startfil lades till."],
+        "other": [["count"], " startfiler lades till."]
+      }
+    ]
+  ],
+  "06093982f3e55398": "Konfigurerar…",
+  "b400c2c4fdb9395e": "Konfigurera Ged",
+  "de5ad860b2198c1d": "Konfigurera Ged",
+  "3579b2dc1330a269": [
+    "Lägger till de ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": ".ged/"
+    },
+    "-startfiler som saknas i ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ": projektminne, standarder, ett planindex och kontrollen före sammanslagning. Befintliga filer ändras aldrig."
+  ],
+  "b4ad1b956748562c": "Kontrollerar projektet…",
+  "1c4ef7ea132d3c9f": "Ged är redan konfigurerat här. Det finns inget att lägga till.",
+  "875bf5664fe97c71": "Följande filer läggs till:",
+  "b928701477ef04a1": [
+    "Befintliga filer som lämnas oförändrade: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "555b92118f73307f": [["projectName"], " använder Ged"],
+  "796a1ee12d4872ac": ["Lägg till Geds startfiler i ", ["projectName"]],
+  "9f11ed21d4a48133": ["Konfigurera Ged i ", ["projectName"]],
+  "898ad53199002c23": [
+    "Konfigurera Ged i ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "a0a06eb6ab8df036": [
+    "Lägger till de ",
+    ["starterDir"],
+    "-startfiler som saknas i projektet så att agenter kan planera, verifiera och integrera arbetet enligt Geds arbetsflöde. Visar först vilka filer som läggs till och ändrar aldrig befintliga filer."
+  ],
+  "a9812d36f42d04b4": "Konfigurera…",
+  "eb73ccf45d557b17": "Det hjälper verkligen GedCode att växa.",
+  "82630b583738b64a": "Gillar du GedCode?",
+  "ecb52f0adaf37909": "GedCode samlar inte in användningsdata.",
+  "797e1de9bb2deae5": "Se dina agenter och importera projekt.",
+  "055ed9c0f9770e0a": "Så hanterar vi dina uppgifter. GedCode samlar inte in användningsdata.",
+  "c4683ae1c522240f": "GedCode start"
 }
