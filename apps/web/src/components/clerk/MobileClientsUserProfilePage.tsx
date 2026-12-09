@@ -2,6 +2,7 @@ import type { RelayClientDeviceRecord } from "@t3tools/contracts/relay";
 import { T, useGT, useMessages } from "gt-react";
 import { SmartphoneIcon } from "lucide-react";
 
+import { MOBILE_APP_URL } from "../../branding";
 import { useManagedRelayDevices } from "../../cloud/managedRelayState";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
@@ -109,12 +110,14 @@ function EmptyMobileClients() {
         <EmptyTitle>
           <T>No mobile clients</T>
         </EmptyTitle>
-        <EmptyDescription>
-          <T>
-            Install T3 Code on your phone and sign in to T3 Connect to get push notifications and
-            Live Activities.
-          </T>
-        </EmptyDescription>
+        {MOBILE_APP_URL !== null ? (
+          <EmptyDescription>
+            <T>
+              Install T3 Code on your phone and sign in to T3 Connect to get push notifications and
+              Live Activities.
+            </T>
+          </EmptyDescription>
+        ) : null}
       </EmptyHeader>
     </Empty>
   );

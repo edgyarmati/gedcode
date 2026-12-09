@@ -826,5 +826,5 @@ Use the shared runtime prompt to remind agents to follow each repository’s bra
 and PR-title conventions. This reaches projects before Ged setup and lets each repository define
 its own style.
 
-Use the branded mobile download URL to control the Welcome page promotion. Desktop can supply
-Connect configuration independently of the product’s mobile app, and direct pairing is separate.
+Use the branded mobile download URL to control promotion on Welcome and in the empty mobile
+device list. Desktop can supply Connect configuration independently of the product’s mobile app.

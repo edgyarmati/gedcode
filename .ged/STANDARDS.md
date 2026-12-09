@@ -121,6 +121,9 @@ constant swap; none changes behavior beyond the name, origin, or path it carries
 | CLI and names    | `apps/server/src/{binCli.ts,cli/invocation.ts,git/GitManager.ts}`, `apps/desktop/src/app/{DesktopCliShim,DesktopCliCommand}.ts`, `packages/shared/src/git.ts`, `packages/contracts/src/settings.ts`, `packages/source-control-bitbucket/src/server/BitbucketApi.ts`                                                                                                                                                                                 | `gedcode` command and launcher, `gedcode.json`, `gedcode/` branch prefix                                                                                                                                                       |
 | Tests and triage | Tests that assert the identity, wherever they live (`git diff --name-only upstream/main...HEAD -- '*.test.ts' '*.test.tsx'`), `.github/triage/PLAYBOOK.md`                                                                                                                                                                                                                                                                                          | Restate upstream's assertions for the new identity and for Ged's instruction sections                                                                                                                                          |
 
+`apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx` uses the branding download URL
+for the install prompt in the empty device list.
+
 The same rule shapes CI. Upstream's workflows are **not** edited: the ones that cannot run here —
 Blacksmith runners, T3's Cloudflare and hosting credentials, the dropped mobile app, T3's
 contribution process — are disabled in repository settings, and our gate is a new file,
