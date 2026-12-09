@@ -336,7 +336,9 @@ export function WelcomePage({
                 )}
               </div>
             ) : null}
-            {projectsOpen && showPhone ? <PhoneSection environmentId={environmentId} /> : null}
+            {projectsOpen && showPhone && MOBILE_APP_URL !== null ? (
+              <PhoneSection environmentId={environmentId} downloadUrl={MOBILE_APP_URL} />
+            ) : null}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               {projectsOpen ? (
                 <span />
@@ -1171,7 +1173,13 @@ function ProjectsSection({
   );
 }
 
-function PhoneSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function PhoneSection({
+  environmentId,
+  downloadUrl,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly downloadUrl: string;
+}) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
   return (
@@ -1204,7 +1212,7 @@ function PhoneSection({ environmentId }: { readonly environmentId: EnvironmentId
             {/* One code for both stores: the link opens the store that matches the phone. */}
             <div className="shrink-0 rounded-lg bg-white p-1.5">
               <QRCodeSvg
-                value={MOBILE_APP_URL}
+                value={downloadUrl}
                 size={124}
                 level="M"
                 marginSize={2}

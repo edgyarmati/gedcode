@@ -2,6 +2,8 @@ import { RegistryContext } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthRelayReadScope,
+  AuthRelayWriteScope,
   AuthTerminalOperateScope,
   EnvironmentId,
   ProjectId,
@@ -377,6 +379,21 @@ function setup() {
   localStorage.removeItem(welcomeImportSelectionKey(primaryId));
   return now;
 }
+
+it("keeps the mobile app promotion out of Welcome when Connect is available", async () => {
+  using _now = setup();
+  state.cloud = true;
+  appAtomRegistry.set(
+    sessionAtom(primaryId),
+    AsyncResult.success(
+      session([AuthOrchestrationOperateScope, AuthRelayReadScope, AuthRelayWriteScope]),
+    ),
+  );
+  await using _screen = await mountWelcome({ findProjects: false });
+
+  expect(pageText()).toContain("Bring in your projects");
+  expect(pageText()).not.toContain("Use T3 Code on your phone");
+});
 
 it("reads no agent history until Find my projects is pressed, which can also allow usage stats", async () => {
   using _now = setup();

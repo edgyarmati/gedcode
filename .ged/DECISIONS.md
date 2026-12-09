@@ -825,3 +825,6 @@ The workflow runtime and its approvals run alongside the Ged review policy and l
 Use the shared runtime prompt to remind agents to follow each repository’s branch, commit-message,
 and PR-title conventions. This reaches projects before Ged setup and lets each repository define
 its own style.
+
+Use the branded mobile download URL to control the Welcome page promotion. Desktop can supply
+Connect configuration independently of the product’s mobile app, and direct pairing is separate.
