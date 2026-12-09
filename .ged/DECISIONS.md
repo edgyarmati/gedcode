@@ -803,3 +803,13 @@ GitVcsDriver worktree listing), the case-insensitive filesystem
 (ClaudeSkills `PSTACK`, DesktopLinuxUrlHandler icon spellings), bsdtar and the slower concurrent
 launch in `packages/ssh`, macOS `sh`, and editors installed on the machine (externalLauncher).
 Pointing `TMPDIR` at a case-sensitive APFS image with no symlink in its path clears the first two.
+
+## 2026-12-09 — Remote updates identify the release repository
+
+The upstream iPhone app can pair directly with GedCode, but its update check reads T3 Code's releases
+and sends only the selected version. Repositories can publish the same version numbers, so a version
+alone does not identify a GedCode release. The shared GedCode RPC client includes its repository in
+both normal and recovery update requests. The server requires it before starting any update work.
+Keep the field optional in the wire schema so older clients receive an instruction to update on the
+host. Pairing permissions still govern who may update. Boot-service updates confirm that the configured
+release feed lists the archive even when the target runtime is already cached.

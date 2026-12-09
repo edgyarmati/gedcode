@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import type { ManagedPolicyDocument } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_RELEASE_REPOSITORY } from "@t3tools/shared/cliRelease";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -39,6 +40,7 @@ interface HarnessOptions {
 }
 
 const archiveBytes = new TextEncoder().encode("not really a tarball");
+const gedUpdate = { targetVersion: "1.1.0", releaseRepository: CLI_RELEASE_REPOSITORY };
 const releaseHttpClient = (order: string[], urls: string[], beforeDownload?: Effect.Effect<void>) =>
   HttpClient.make((request) =>
     Effect.gen(function* () {
@@ -159,6 +161,7 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
       options.desktopAppUpdate ?? {
         available: false,
         run: () => Effect.die("unexpected desktop app update run"),
+        commit: () => Effect.die("unexpected desktop app update commit"),
       },
     ),
     Effect.provideService(
@@ -178,6 +181,80 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
 });
 
 it.layer(NodeServices.layer)("server self update", (it) => {
+  it.effect.each([
+    { entry: "unary", mode: "web", input: { targetVersion: "1.1.0" } },
+    { entry: "progress", mode: "web", input: { targetVersion: "1.1.0" } },
+    { entry: "staging", mode: "web", input: { targetVersion: "1.1.0", stageOnly: true } },
+    { entry: "desktop handoff", mode: "desktop", input: { targetVersion: "1.1.0" } },
+    {
+      entry: "foreign release",
+      mode: "web",
+      input: { targetVersion: "1.1.0", releaseRepository: "pingdotgg/t3code" },
+    },
+  ] as const)(
+    "refuses incompatible requests before $entry side effects",
+    ({ entry, mode, input }) =>
+      Effect.gen(function* () {
+        const { selfUpdate, order, urls, baseDir } = yield* makeHarness({
+          mode,
+          desktopAppUpdate: {
+            available: true,
+            run: () => Effect.die("unexpected desktop app update handoff"),
+            commit: () => Effect.never,
+          },
+        });
+        const events: unknown[] = [];
+        const request =
+          entry === "progress"
+            ? ServerSelfUpdate.updateProgressStream(selfUpdate, input).pipe(
+                Stream.runForEach((event) => Effect.sync(() => void events.push(event))),
+              )
+            : selfUpdate.update(input);
+        expect(yield* request.pipe(Effect.result)).toMatchObject({
+          _tag: "Failure",
+          failure: { reason: expect.stringContaining("Update from GedCode on the host.") },
+        });
+        expect([events, order, urls]).toEqual([[], [], []]);
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        expect(yield* fs.exists(path.join(baseDir, "runtime", "versions"))).toBe(false);
+      }),
+  );
+
+  it.effect.each([{ cached: false }, { cached: true }])(
+    "refuses an unavailable release before preflight or restart (cached: $cached)",
+    ({ cached }) =>
+      Effect.gen(function* () {
+        const urls: string[] = [];
+        const { selfUpdate, order, baseDir } = yield* makeHarness({
+          httpClient: HttpClient.make((request) =>
+            Effect.sync(() => {
+              urls.push(request.url);
+              return HttpClientResponse.fromWeb(request, new Response(null, { status: 404 }));
+            }),
+          ),
+        });
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const version = "1.1.0";
+        const versionDir = path.join(baseDir, "runtime", "versions", version);
+        if (cached) {
+          yield* fs.makeDirectory(versionDir, { recursive: true });
+          yield* fs.writeFileString(path.join(versionDir, "t3"), "#!/bin/sh\n");
+          yield* fs.writeFileString(path.join(versionDir, ".install-complete"), `${version}\n`);
+        }
+        expect(yield* selfUpdate.update(gedUpdate).pipe(Effect.result)).toMatchObject({
+          _tag: "Failure",
+          failure: { reason: expect.stringContaining("HTTP 404") },
+        });
+        expect(urls).toEqual([
+          "https://github.com/edgyarmati/gedcode/releases/download/v1.1.0/SHA256SUMS",
+        ]);
+        expect(order).toEqual([]);
+        expect(yield* fs.exists(versionDir)).toBe(cached);
+      }),
+  );
+
   it.effect.each([
     { asset: "checksums", status: 504 },
     { asset: "archive", status: 503 },
@@ -201,9 +278,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
           }),
         ),
       });
-      const failing = yield* selfUpdate
-        .update({ targetVersion: "1.1.0" })
-        .pipe(Effect.flip, Effect.forkScoped);
+      const failing = yield* selfUpdate.update(gedUpdate).pipe(Effect.flip, Effect.forkScoped);
       yield* Deferred.await(downloadFailed);
       // A 5xx is retried after 2, 4, then 8 seconds before the update gives up.
       yield* TestClock.adjust("14 seconds");
@@ -216,7 +291,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       const path = yield* Path.Path;
       expect(yield* fs.readDirectory(path.join(baseDir, "runtime", "versions"))).toEqual([]);
       failDownload = false;
-      expect((yield* selfUpdate.update({ targetVersion: "1.1.0" })).updateId).toBe("launcher-id");
+      expect((yield* selfUpdate.update(gedUpdate)).updateId).toBe("launcher-id");
       expect(order).toEqual(["extract", "preflight", "accept"]);
     }),
   );
@@ -228,7 +303,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         launcherProtocol: 3,
       });
       yield* TestClock.setTime(5_000);
-      expect((yield* selfUpdate.update({ targetVersion: "1.1.0" })).updateId).toBe("launcher-id");
+      expect((yield* selfUpdate.update(gedUpdate)).updateId).toBe("launcher-id");
       expect(preflightProtocols).toEqual(["3"]);
       // That launcher holds no lock between its servers; SSH launches wait on this marker instead.
       const fs = yield* FileSystem.FileSystem;
@@ -246,12 +321,13 @@ it.layer(NodeServices.layer)("server self update", (it) => {
     Effect.gen(function* () {
       const web = yield* makeHarness();
       expect(
-        (yield* web.selfUpdate.update({ targetVersion: "latest" }).pipe(Effect.flip)).reason,
+        (yield* web.selfUpdate.update({ ...gedUpdate, targetVersion: "latest" }).pipe(Effect.flip))
+          .reason,
       ).toBe("'latest' is not an exact t3 version.");
       const desktop = yield* makeHarness({ mode: "desktop" });
-      expect(
-        (yield* desktop.selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip)).reason,
-      ).toContain("desktop app");
+      expect((yield* desktop.selfUpdate.update(gedUpdate).pipe(Effect.flip)).reason).toContain(
+        "desktop app",
+      );
       expect([...web.order, ...desktop.order]).toEqual([]);
     }),
   );
@@ -274,9 +350,9 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         },
       });
       for (const harness of [service, desktop]) {
-        expect(
-          (yield* harness.selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip)).reason,
-        ).toBe("Example Corp manages T3 Code updates.");
+        expect((yield* harness.selfUpdate.update(gedUpdate).pipe(Effect.flip)).reason).toBe(
+          "Example Corp manages T3 Code updates.",
+        );
       }
       expect([...service.order, ...desktop.order]).toEqual([]);
     }),
@@ -298,15 +374,17 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         },
       });
       expect(
-        (yield* selfUpdate.update({ targetVersion: "1.2.0-nightly.20261028.1" }).pipe(Effect.flip))
-          .reason,
+        (yield* selfUpdate
+          .update({ ...gedUpdate, targetVersion: "1.2.0-nightly.20261028.1" })
+          .pipe(Effect.flip)).reason,
       ).toBe("Example Corp manages T3 Code updates. Only stable releases can be installed.");
       expect(order).toEqual([]);
       // The mirror lists only 1.1.0's archive.
-      expect((yield* selfUpdate.update({ targetVersion: "1.2.0" }).pipe(Effect.flip)).reason).toBe(
-        "Example Corp's update mirror has no t3@1.2.0 for this machine.",
-      );
-      expect((yield* selfUpdate.update({ targetVersion: "1.1.0" })).updateId).toBe("launcher-id");
+      expect(
+        (yield* selfUpdate.update({ ...gedUpdate, targetVersion: "1.2.0" }).pipe(Effect.flip))
+          .reason,
+      ).toBe("Example Corp's update mirror has no t3@1.2.0 for this machine.");
+      expect((yield* selfUpdate.update(gedUpdate)).updateId).toBe("launcher-id");
       // The release comes from the policy's mirror, not GitHub.
       expect(urls.length).toBeGreaterThan(0);
       for (const url of urls)
@@ -329,7 +407,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
           commit: () => Effect.never,
         },
       });
-      const result = yield* selfUpdate.update({ targetVersion: "1.1.0" }, (stage) =>
+      const result = yield* selfUpdate.update(gedUpdate, (stage) =>
         Effect.sync(() => void stages.push(stage)),
       );
       expect(result).toEqual({ targetVersion: "1.2.0", method: "desktop-app" });
@@ -346,13 +424,14 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         requestUpdate: () =>
           Deferred.succeed(requested, undefined).pipe(Effect.andThen(Deferred.await(accepted))),
       });
-      const first = yield* Effect.forkChild(selfUpdate.update({ targetVersion: "1.1.0" }), {
+      const first = yield* Effect.forkChild(selfUpdate.update(gedUpdate), {
         startImmediately: true,
       });
       yield* Deferred.await(requested);
-      expect((yield* selfUpdate.update({ targetVersion: "1.1.1" }).pipe(Effect.flip)).reason).toBe(
-        "A server update is already in progress.",
-      );
+      expect(
+        (yield* selfUpdate.update({ ...gedUpdate, targetVersion: "1.1.1" }).pipe(Effect.flip))
+          .reason,
+      ).toBe("A server update is already in progress.");
       yield* Deferred.succeed(accepted, "launcher-id");
       expect((yield* Fiber.join(first)).updateId).toBe("launcher-id");
     }),
@@ -361,12 +440,12 @@ it.layer(NodeServices.layer)("server self update", (it) => {
   it.effect("stages the runtime without asking the launcher to restart", () =>
     Effect.gen(function* () {
       const { selfUpdate, order } = yield* makeHarness();
-      expect(yield* selfUpdate.update({ targetVersion: "1.1.0", stageOnly: true })).toEqual({
+      expect(yield* selfUpdate.update({ ...gedUpdate, stageOnly: true })).toEqual({
         targetVersion: "1.1.0",
         method: "boot-service",
       });
       expect(order).toEqual(["download", "extract", "preflight"]);
-      expect((yield* selfUpdate.update({ targetVersion: "1.1.0" })).updateId).toBe("launcher-id");
+      expect((yield* selfUpdate.update(gedUpdate)).updateId).toBe("launcher-id");
       expect(order).toEqual(["download", "extract", "preflight", "preflight", "accept"]);
     }),
   );
@@ -379,7 +458,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         preflightDuration: "60 seconds",
         preflightStarted,
       });
-      const update = yield* Effect.forkChild(selfUpdate.update({ targetVersion: "1.1.0" }), {
+      const update = yield* Effect.forkChild(selfUpdate.update(gedUpdate), {
         startImmediately: true,
       });
       yield* Deferred.await(preflightStarted);
@@ -405,9 +484,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
           }).pipe(Effect.andThen(Deferred.succeed(accepted, undefined)), Effect.as("launcher-id")),
       });
 
-      const consumed = yield* ServerSelfUpdate.updateProgressStream(selfUpdate, {
-        targetVersion: "1.1.0",
-      }).pipe(
+      const consumed = yield* ServerSelfUpdate.updateProgressStream(selfUpdate, gedUpdate).pipe(
         Stream.tap((event) =>
           event.type === "progress" && event.stage === "downloading"
             ? Deferred.succeed(sawDownloading, undefined)
@@ -419,14 +496,15 @@ it.layer(NodeServices.layer)("server self update", (it) => {
 
       yield* Deferred.await(sawDownloading);
       yield* Fiber.interrupt(consumed);
-      expect((yield* selfUpdate.update({ targetVersion: "1.2.0" }).pipe(Effect.flip)).reason).toBe(
-        "A server update is already in progress.",
-      );
+      expect(
+        (yield* selfUpdate.update({ ...gedUpdate, targetVersion: "1.2.0" }).pipe(Effect.flip))
+          .reason,
+      ).toBe("A server update is already in progress.");
 
       yield* Deferred.succeed(releaseDownload, undefined);
       yield* Deferred.await(accepted);
       expect(order).toEqual(["download", "extract", "preflight", "accept"]);
-      expect((yield* selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip)).reason).toBe(
+      expect((yield* selfUpdate.update(gedUpdate).pipe(Effect.flip)).reason).toBe(
         "A server update is already in progress.",
       );
     }),
