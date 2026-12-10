@@ -64,7 +64,7 @@ GedCode's own:
 - [`.ged/ORCHESTRATION.md`](./.ged/ORCHESTRATION.md) — the design, including the mechanisms it rests on
 - [`.ged/STANDARDS.md`](./.ged/STANDARDS.md) — how this fork stays mergeable with upstream
 
-Building from source? Start at [docs/internals/overview.md](./docs/internals/overview.md).
+Building from source? Start at [docs/internals/01_architecture.md](./docs/internals/01_architecture.md).
 
 ## Local development
 
@@ -76,7 +76,7 @@ GedCode uses [Vite+](https://viteplus.dev/guide/), so install the global `vp` to
 curl -fsSL https://vite.plus | bash   # Windows: irm https://vite.plus/ps1 | iex
 ```
 
-Then, from the repository root (Node 26.12.1 required):
+Then, from the repository root (Node 26.14.0 required):
 
 ```bash
 vp i
@@ -86,7 +86,7 @@ vp run dev
 Open the pairing URL the dev runner prints — the bare origin does not authenticate a new browser.
 Run checks for the affected files and packages with `vp fmt <files>`, `vp lint <files>`,
 `vp run --filter <package> typecheck` and `vp test run <files>`. The
-[development runbook](./docs/operations/development.md) has the rest.
+[development runbook](./docs/operations/00_development.md) has the rest.
 
 ## Project status
 

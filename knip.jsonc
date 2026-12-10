@@ -13,9 +13,14 @@
         ".coderabbit.config.ts",
         ".github/scripts/thread-transfer-report.cjs",
         ".github/scripts/pr-limits.cjs",
+        ".github/scripts/test-delta.cjs",
       ],
       "vite": { "entry": [".github/**/*.test.cjs"] },
       "vitest": { "entry": [".github/**/*.test.cjs"] },
+    },
+    "evals": {
+      // The grader loads these answers by path, as the server loads a definitions file.
+      "entry": ["workflow-authoring/fixtures/*.ts"],
     },
     "scripts": {
       // Knip loads its preprocessor through a CLI option; native verification and
@@ -30,6 +35,7 @@
         "fixtures/*/*.js",
         "knip-schemas.ts",
         "linux-after-pack.ts",
+        "mobile-behavior/fake-fx.ts",
         "mobile-behavior/run.ts",
         "mobile-native-client.ts",
         // e2e loads its config and the scenarios by path, and starts the app script.
@@ -44,9 +50,7 @@
       ],
       "ignoreDependencies": ["esbuild"],
       // The `t3` npm package's files: copied into the package, never imported.
-      // knip-schemas.test.ts writes a throwaway project to .knip-test-*, which a
-      // knip run beside it in check:changed must not report.
-      "ignore": ["npm-launcher/**", ".knip-test-*/**"],
+      "ignore": ["npm-launcher/**"],
     },
     "apps/server": {
       // Vite+ pack entries and the launcher used by installed background services.
@@ -71,8 +75,9 @@
       "ignoreDependencies": [
         "@effect/platform-node-shared",
         "@t3tools/web",
-        "@napi-rs/keyring",
         "ffi-rs",
+        "koffi",
+        "speech-rule-engine",
         "transcribe-cpp",
       ],
     },
@@ -80,6 +85,7 @@
       // Electron loads these bundles by filename rather than importing them.
       "entry": [
         "gnome-extension/extension.js!",
+        "src/backend/DesktopBackendRecoveryWorker.ts!",
         "src/electron/WindowsForegroundFocusWorker.ts!",
         "src/snapShot/GlobalShiftShortcutWorker.ts!",
         "src/snapShot/RegionSnapShotWorker.ts!",
@@ -101,15 +107,25 @@
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
       // fixtures run under node.
-      "entry": ["scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
+      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
     },
+    "apps/docs": {
+      // The blume CLI loads its config by file name.
+      "entry": ["blume.config.ts!"],
+    },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
-      "ignoreDependencies": ["@astrojs/check"],
+      // The build task in vite.config.ts depends on @t3tools/docs#build and copies its output.
+      "ignoreDependencies": ["@astrojs/check", "@t3tools/docs"],
+    },
+    "apps/mobile-nitro": {
+      // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
+      // Nitro UI loads the bundler plugin by its path in app.json.
+      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx", "bundler/stripImportMetaEnv.ts"],
     },
     "apps/mobile": {
       // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
@@ -157,21 +173,32 @@
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
     },
-    // GedCode: apps/mobile is out of the workspace (see DECISIONS.md), so exports
-    // whose only consumers were the Expo app now read as unused. They are upstream
-    // code we do not own, so we scope the export audit off those files rather than
-    // delete them. A new entry here means upstream added another mobile-only export.
+    // GedCode excludes both native mobile apps from the workspace. Keep upstream's
+    // mobile-only exports by suppressing export findings on their source files.
     "packages/client-runtime": {
       "includeEntryExports": true,
       "ignoreIssues": {
+        "src/connection/routes.ts": ["exports"],
+        "src/errors/translatable.ts": ["exports"],
+        "src/issueLinks.ts": ["exports"],
+        "src/issueList.ts": ["exports"],
         "src/operations/projects.ts": ["exports"],
         "src/operations/threadTitle.ts": ["exports"],
+        "src/platform/index.ts": ["exports"],
         "src/platform/threadCacheEncoding.ts": ["exports"],
         "src/providerClients.ts": ["exports"],
+        "src/pullRequestList.ts": ["exports"],
+        "src/pullRequestMarkdown.ts": ["exports"],
+        "src/pullRequestReviewDrafts.ts": ["exports"],
+        "src/relay/managedRelay.ts": ["exports"],
+        "src/reviewGuideTour.ts": ["exports"],
+        "src/sideThread.ts": ["exports"],
         "src/sourceControlClients.ts": ["exports"],
         "src/state/attachments.ts": ["exports"],
+        "src/state/checkpointDiff.ts": ["exports"],
         "src/state/device.ts": ["exports"],
         "src/state/gitActions.ts": ["exports"],
+        "src/state/homeProjectScopes.ts": ["exports"],
         "src/state/models.ts": ["exports"],
         "src/state/outdatedServerUpdate.ts": ["exports"],
         "src/state/presentation.ts": ["exports"],
@@ -183,9 +210,26 @@
         "src/state/threadSettled.ts": ["exports"],
         "src/state/terminalOutput.ts": ["exports"],
         "src/state/terminalSession.ts": ["exports"],
+        "src/state/threadListV2.ts": ["exports"],
+        "src/state/threadOrder.ts": ["exports"],
+        "src/state/threadOrderHold.ts": ["exports"],
+        "src/state/threadOutbox.ts": ["exports"],
+        "src/state/threadProviderInstance.ts": ["exports"],
+        "src/state/threadRepositories.ts": ["exports"],
+        "src/state/threadSelection.ts": ["exports"],
         "src/state/threadState.ts": ["exports"],
+        "src/state/threadSubagents.ts": ["exports"],
+        "src/state/threadUndo.ts": ["exports"],
+        "src/state/usageProgress.ts": ["exports"],
+        "src/state/workspace.ts": ["exports"],
         "src/textPaste.ts": ["exports"],
+        "src/threadPullRequests.ts": ["exports"],
+        "src/userMessage.ts": ["exports"],
         "src/voice-input/*.ts": ["exports", "nsExports"],
+        "src/work-log/presentation.ts": ["exports"],
+        "src/work-log/threadFeed.ts": ["exports"],
+        "src/workflows.ts": ["exports"],
+        "src/zip/zipErrorMessages.ts": ["exports"],
       },
     },
     "packages/contracts": {
@@ -199,10 +243,19 @@
       "includeEntryExports": true,
       "ignoreIssues": {
         "src/cliRelease.ts": ["exports"],
+        "src/composerContextReferences.ts": ["exports"],
         "src/fileLinks.ts": ["exports"],
         "src/filePreview.ts": ["exports"],
+        "src/formatBytes.ts": ["exports"],
+        "src/htmlRender.ts": ["exports"],
+        "src/markdownFileIcon.ts": ["exports"],
+        "src/markdownScriptPunctuationAutolinks.ts": ["exports"],
         "src/markdownWindowsPaths.ts": ["exports"],
+        "src/mobileTheme.ts": ["exports"],
+        "src/projectFaviconColorScheme.ts": ["exports"],
         "src/remote.ts": ["exports"],
+        "src/reviewCommentFormat.ts": ["exports"],
+        "src/textDirection.ts": ["exports"],
         "src/themePalettes.ts": ["exports"],
         "src/themePreview.ts": ["exports"],
         "src/thirdPartyLicenses.ts": ["exports"],
@@ -223,6 +276,11 @@
       "includeEntryExports": true,
       "entry": ["test/fixtures/*.ts"],
       "ignoreIssues": { "src/_generated/**": ["exports", "types"] },
+    },
+    "packages/issue-tracker-linear": {
+      // graphqlgen reads its config; the generated operations export every selection's class.
+      "entry": ["graphql.config.ts"],
+      "ignoreIssues": { "**/*.graphql.ts": ["exports", "types", "namespaceMembers"] },
     },
     "packages/source-control-github": {
       // graphqlgen reads its config; the generated operations export every selection's class.

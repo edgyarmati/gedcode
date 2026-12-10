@@ -4,9 +4,11 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, GedSetupPreviewResult } from "@t3tools/contracts";
+import { msg, part, plural, T, useGT, Var } from "gt-react";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 
+import { m } from "../../i18n/messages";
 import { gedSetupApply, gedSetupPreview, gedSetupStatus } from "../../state/ged";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
@@ -56,7 +58,7 @@ export function GedSetupDialogHost() {
 function errorMessage(error: unknown): string {
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : "An error occurred.";
+    : m(msg("An error occurred."));
 }
 
 type PreviewState =
@@ -65,6 +67,7 @@ type PreviewState =
   | { readonly _tag: "failed"; readonly message: string };
 
 function GedSetupDialog({ target }: { readonly target: GedSetupTarget }) {
+  const gt = useGT();
   const preview = useEnvironmentQuery(
     gedSetupPreview({ environmentId: target.environmentId, input: { cwd: target.cwd } }),
   );
@@ -93,13 +96,19 @@ function GedSetupDialog({ target }: { readonly target: GedSetupTarget }) {
         setApplyError(errorMessage(squashAtomCommandFailure(result)));
       return;
     }
+    const count = result.value.written.length;
     toastManager.add({
       type: "success",
-      title: `Ged is set up in ${target.projectName}`,
-      description:
-        result.value.written.length === 1
-          ? "Added 1 starter file."
-          : `Added ${result.value.written.length} starter files.`,
+      title: m(msg`Ged is set up in ${{ projectName: target.projectName }}`),
+      description: m(
+        msg`${plural(
+          { count },
+          {
+            one: part`Added ${{ count }} starter file.`,
+            other: part`Added ${{ count }} starter files.`,
+          },
+        )}`,
+      ),
     });
     refreshStatus();
     close();
@@ -114,22 +123,33 @@ function GedSetupDialog({ target }: { readonly target: GedSetupTarget }) {
     >
       <DialogPopup className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Set up Ged</DialogTitle>
+          <DialogTitle>
+            <T>Set up Ged</T>
+          </DialogTitle>
           <DialogDescription>
-            Adds the starter <code>.ged/</code> files {target.projectName} lacks: project memory,
-            standards, a plan index, and the land gate. Existing files are never changed.
+            <T>
+              Adds the starter <code>.ged/</code> files <Var>{target.projectName}</Var> lacks:
+              project memory, standards, a plan index, and the land gate. Existing files are never
+              changed.
+            </T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           {state._tag === "loading" ? (
-            <p className="text-muted-foreground text-sm">Checking the project…</p>
+            <p className="text-muted-foreground text-sm">
+              <T>Checking the project…</T>
+            </p>
           ) : state._tag === "failed" ? (
             <p className="text-destructive text-sm">{state.message}</p>
           ) : missing.length === 0 ? (
-            <p className="text-sm">Ged is already set up here. Nothing to add.</p>
+            <p className="text-sm">
+              <T>Ged is already set up here. Nothing to add.</T>
+            </p>
           ) : (
             <div className="flex flex-col gap-2 text-sm">
-              <p>These files will be added:</p>
+              <p>
+                <T>These files will be added:</T>
+              </p>
               <ul className="flex flex-col gap-0.5 font-mono text-xs">
                 {missing.map((path) => (
                   <li key={path}>{path}</li>
@@ -137,7 +157,9 @@ function GedSetupDialog({ target }: { readonly target: GedSetupTarget }) {
               </ul>
               {state.plan.present.length > 0 ? (
                 <p className="text-muted-foreground">
-                  {state.plan.present.length} already present and left as they are.
+                  <T>
+                    <Var>{state.plan.present.length}</Var> already present and left as they are.
+                  </T>
                 </p>
               ) : null}
             </div>
@@ -145,11 +167,11 @@ function GedSetupDialog({ target }: { readonly target: GedSetupTarget }) {
         </DialogPanel>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={close}>
-            {missing.length === 0 ? "Close" : "Cancel"}
+            {missing.length === 0 ? gt`Close` : gt`Cancel`}
           </Button>
           {missing.length > 0 ? (
             <Button type="button" disabled={applying || !canApply} onClick={() => void runApply()}>
-              {applying ? "Setting up…" : "Set up Ged"}
+              {applying ? gt`Setting up…` : gt`Set up Ged`}
             </Button>
           ) : null}
         </DialogFooter>

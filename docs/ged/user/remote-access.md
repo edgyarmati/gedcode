@@ -97,6 +97,14 @@ Provider credentials and installed tools belong to the destination machine.
 After the clone completes, new work runs on the VM and continues when this client disconnects.
 Dependencies and project services still need to be installed or started there as the project requires.
 
+## Open a remote development server
+
+Open a thread on the remote environment and start its development server. In the desktop app,
+open the port from the thread’s **Servers** list to load it in the **Browser** panel. To open it
+in another browser, forward the port from **Servers** or from **Forwarded ports** in the command
+palette and open the resulting local address. The host can turn off **Preview tunnel** in
+**Settings → Sharing & access**.
+
 ## Connect an outside agent
 
 Claude Code, Codex and other agents GedCode did not start can drive threads through the environment's

@@ -637,3 +637,25 @@ run here (Issue Vouch, Mobile Dev Client, PR Limits) are disabled. Ged CI passed
 v0.7.0 shipped as the latest release with the arm64 dmg and zip. Follow-ups, not yet done: replace the
 `npx t3@latest` hints, publish CLI archives so SSH remote install and `gedcode update` work, the McpOAuth
 log text, Linux `StartupWMClass`, and the ADMX `T3Code` category ids.
+
+## 2026-12-09 — Upstream nightly integration
+
+Integrated upstream `c3f945a901` on `integrate/upstream-20261209`. This snapshot adds remote browser
+previews and port forwarding, durable workflows, multi-repository projects, a persistent Subagents
+panel, thread groups, and desktop pop-outs. GedCode retains its local review gate, project setup,
+provider instructions, Sparkle updater, and legacy database upgrades. The new Codex context still
+carries Ged policy in its own 3,249-byte section, below Codex’s 4,000-byte limit.
+
+Regenerated the workspace lockfile with Node 26.14.0 and pnpm 12.26.0. Neither native mobile client
+is installed in the workspace. The app builds and checks use isolated state and release output.
+
+PR #108's first CI run found stale GedCode identity fixtures and Muse replay prompts, an outdated
+project file schema, and an upstream CLI feedback allowlist that grouped GedCode commands under
+`general`. The worktree and teardown tests now load `gedcode.json`, the replay recordings include
+the naming reminder, and the allowlist recognizes the corresponding `gedcode` commands. All 280
+focused server tests and eight Muse replays passed locally. The approved `agent-context-increase`
+label cleared the context budget workflow.
+
+Ged setup copy now uses the web translation pipeline, including the palette search label and
+the setup toast. Catalog checks cover the installed web and desktop apps. Knip retains the export
+audit with file-scoped exceptions for exports used only by the two excluded native apps.

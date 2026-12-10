@@ -12,17 +12,16 @@ rule worth stating twice is upstream's, below.
 
 | Concern         | Tool                                                                                           |
 | --------------- | ---------------------------------------------------------------------------------------------- |
-| Package manager | `pnpm@12.14.0` (`vp i`). **Never `bun install`.**                                              |
+| Package manager | `pnpm@12.26.0` (`vp i`). **Never `bun install`.**                                              |
 | Runner / tests  | Vite+ (`vp`), a **global** binary — not a devDependency                                        |
 | Test framework  | `vp test run`. Vitest is dropped via override; `@effect/vitest` is patched to `vite-plus/test` |
-| TypeScript      | `npm:@tsc-rs/typescript@0.8.0` (upstream compiler)                                             |
-| Node            | `26.12.1`                                                                                      |
+| TypeScript      | `effect-tsgo tsrs --noEmit` (Effect diagnostics and Rust TypeScript checker)                   |
+| Node            | `26.14.0`                                                                                      |
 
 `vp` installs via `curl -fsSL https://vite.plus | bash` (docs: <https://viteplus.dev/guide/>).
 CI uses `voidzero-dev/setup-vp@v1`.
 
-The `prepare` script runs `vp config --no-agent`. Upstream now ships the compiler through
-`@tsc-rs/typescript`; the old `effect-tsgo` patch is retired.
+The `prepare` script runs `vp config --no-agent`. Use the package typecheck task for its Effect diagnostics and TypeScript configuration.
 
 ### Commands
 
@@ -46,7 +45,7 @@ playbook and the implementer and verifier briefs point here.
 | --------- | ------------------------------------------------------------------------------- |
 | Format    | `vp fmt <files>` (the pre-commit hook also runs it)                             |
 | Lint      | `vp lint <paths>`                                                               |
-| Typecheck | `npx tsc --noEmit -p <package>` for each package touched                        |
+| Typecheck | `vp run --filter <pkg> typecheck` for each package touched                      |
 | Test      | `vp test run <files>`; ignore failures under `.claude/worktrees/`, a stale copy |
 
 ## Scope discipline (upstream rule — restated because it reverses v0.4 habits)
@@ -71,41 +70,43 @@ change, keep the diff minimal and record it in [DECISIONS.md](./DECISIONS.md).
 
 The whole modified surface, which a PR must justify adding to:
 
-| File                                                                            | Lines   | Why                                                              |
-| ------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------- |
-| `apps/server/src/mcp/McpHttpServer.ts`                                          | 25      | The only assembly point for MCP toolkits                         |
-| `.github/pull_request_template.md`                                              | +16/−24 | Upstream's is written for outside contributors                   |
-| `vite.config.ts`                                                                | +2/−7   | Excludes mobile from root test project discovery                 |
-| `pnpm-workspace.yaml`                                                           | 10      | Drops `apps/mobile`; `allowBuilds` for the Sparkle package       |
-| `knip.jsonc`                                                                    | 56      | Scopes the export audit off mobile-only upstream exports         |
-| `pnpm-lock.yaml`                                                                | gen     | Generated; regenerate on conflict, never merge by hand           |
-| `README.md`                                                                     | all     | Upstream's is T3 Code branding and T3 Code installers            |
-| `CONTRIBUTING.md`                                                               | +14/−2  | Fork preamble; upstream repo links; triage is manual here        |
-| `LICENSE`                                                                       | 1       | Adds our copyright line; upstream's is retained                  |
-| `AGENTS.md`                                                                     | 13      | Appended overlay pointing at `.ged/`; overrides nothing          |
-| `apps/desktop/src/main.ts`                                                      | 4       | Sparkle updater layer on macOS; the 0.4 upgrade notice           |
-| `apps/server/src/persistence/initializeV2Database.ts`                           | +6/−3   | Upgrade 0.4 snapshots; recover legacy-only failed imports safely |
-| `apps/desktop/src/updates/updatesTestHarness.ts`                                | +17/−9  | Lets tests inject the Sparkle updater layer                      |
-| `apps/desktop/package.json`                                                     | 1       | `electron-sparkle-updater` dependency                            |
-| `apps/server/package.json`                                                      | 1       | Pin patched `node-pty` for lockfile-free desktop staging         |
-| `scripts/package.json`                                                          | 1       | Same dependency, for the after-pack hook                         |
-| `scripts/lib/desktop-external-packages.ts`                                      | 1       | Ships the Sparkle package in the staged app                      |
-| `scripts/build-desktop-artifact.ts`                                             | 17      | Applies Sparkle config, stages the framework (additions)         |
-| `packages/shared/package.json`                                                  | 4       | `./sparkleUpdate` subpath export                                 |
-| `packages/contracts/src/{rpc,index,clientRpcPermissions}.ts`                    | +7      | Registers the Ged setup RPCs, defined in `ged.ts`; guards apply  |
-| `apps/server/src/auth/RpcAuthorization.ts`                                      | +2      | Every RPC must declare its scope; setup reads and writes files   |
-| `apps/server/src/observability/RpcInstrumentation.ts`                           | +2      | Every RPC must declare its instrumentation category              |
-| `packages/client-runtime/src/state/commandPermissions.test.ts`                  | +35     | Destination-scoped Ged setup authorization regression            |
-| `apps/server/src/provider/{AgentContextBudget.test.ts,agentContextBudget.json}` | small   | Measures the real Ged tool and instruction payload               |
-| `apps/server/src/ws.ts`                                                         | +3      | Spreads `ged/GedRpcHandlers.ts` into the WebSocket handlers      |
-| `apps/server/src/cloud/selfUpdate.ts`                                           | +6      | Requires the GedCode release source for remote update requests   |
-| `packages/contracts/src/server.ts`                                              | +2      | Optional release repository in a remote update request           |
-| `packages/client-runtime/src/rpc/protocol.ts`                                   | small   | Adds the GedCode release source to normal and recovery updates   |
-| `apps/web/src/routes/__root.tsx`                                                | +3      | Mounts the Ged setup dialog host                                 |
-| `apps/web/src/components/settings/ProjectSettingsPanel.tsx`                     | +6      | Project settings entry point for Ged setup                       |
-| `apps/web/src/components/CommandPalette.tsx`                                    | +11     | Command palette entry point for Ged setup                        |
-| `apps/web/src/components/chat/ChatHeader.tsx`                                   | +6      | Ged status beside the project name; opens setup                  |
-| `packages/provider-core/src/server/orchestrationInstructions.ts`                | +6/−2   | Per-turn agent instructions carry Ged's (`gedInstructions.ts`)   |
+| File                                                                            | Lines   | Why                                                               |
+| ------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- |
+| `apps/server/src/mcp/McpHttpServer.ts`                                          | 25      | The only assembly point for MCP toolkits                          |
+| `.github/pull_request_template.md`                                              | +16/−24 | Upstream's is written for outside contributors                    |
+| `vite.config.ts`                                                                | +2/−7   | Excludes both native mobile apps from root test discovery         |
+| `scripts/i18n-check.ts`                                                         | +1/−1   | Checks catalogs for apps installed in the GedCode workspace       |
+| `pnpm-workspace.yaml`                                                           | 10      | Excludes both native mobile apps and configures the Sparkle build |
+| `knip.jsonc`                                                                    | 56      | Scopes the export audit off mobile-only upstream exports          |
+| `pnpm-lock.yaml`                                                                | gen     | Generated; regenerate on conflict, never merge by hand            |
+| `README.md`                                                                     | all     | Upstream's is T3 Code branding and T3 Code installers             |
+| `CONTRIBUTING.md`                                                               | +14/−2  | Fork preamble; upstream repo links; triage is manual here         |
+| `LICENSE`                                                                       | 1       | Adds our copyright line; upstream's is retained                   |
+| `AGENTS.md`                                                                     | 13      | Appended overlay pointing at `.ged/`; overrides nothing           |
+| `apps/desktop/src/main.ts`                                                      | 4       | Sparkle updater layer on macOS; the 0.4 upgrade notice            |
+| `apps/server/src/persistence/initializeV2Database.ts`                           | +6/−3   | Upgrade 0.4 snapshots; recover legacy-only failed imports safely  |
+| `apps/desktop/src/updates/updatesTestHarness.ts`                                | +17/−9  | Lets tests inject the Sparkle updater layer                       |
+| `apps/desktop/package.json`                                                     | 1       | `electron-sparkle-updater` dependency                             |
+| `apps/server/package.json`                                                      | 1       | Pin patched `node-pty` for lockfile-free desktop staging          |
+| `scripts/package.json`                                                          | 1       | Same dependency, for the after-pack hook                          |
+| `scripts/lib/desktop-external-packages.ts`                                      | 1       | Ships the Sparkle package in the staged app                       |
+| `scripts/build-desktop-artifact.ts`                                             | 17      | Applies Sparkle config, stages the framework (additions)          |
+| `packages/shared/package.json`                                                  | 4       | `./sparkleUpdate` subpath export                                  |
+| `packages/contracts/src/{rpc,index,clientRpcPermissions}.ts`                    | +7      | Registers the Ged setup RPCs, defined in `ged.ts`; guards apply   |
+| `apps/server/src/auth/RpcAuthorization.ts`                                      | +2      | Every RPC must declare its scope; setup reads and writes files    |
+| `apps/server/src/observability/RpcInstrumentation.ts`                           | +2      | Every RPC must declare its instrumentation category               |
+| `packages/client-runtime/src/state/commandPermissions.test.ts`                  | +35     | Destination-scoped Ged setup authorization regression             |
+| `apps/server/src/provider/{AgentContextBudget.test.ts,agentContextBudget.json}` | small   | Measures the real Ged tool and instruction payload                |
+| `apps/server/src/ws.ts`                                                         | +3      | Spreads `ged/GedRpcHandlers.ts` into the WebSocket handlers       |
+| `apps/server/src/cloud/selfUpdate.ts`                                           | +6      | Requires the GedCode release source for remote update requests    |
+| `packages/contracts/src/server.ts`                                              | +2      | Optional release repository in a remote update request            |
+| `packages/client-runtime/src/rpc/protocol.ts`                                   | small   | Adds the GedCode release source to normal and recovery updates    |
+| `apps/web/src/routes/__root.tsx`                                                | +3      | Mounts the Ged setup dialog host                                  |
+| `apps/web/src/components/settings/ProjectSettingsPanel.tsx`                     | +6      | Project settings entry point for Ged setup                        |
+| `apps/web/src/components/CommandPalette.tsx`                                    | +11     | Command palette entry point for Ged setup                         |
+| `apps/web/src/components/chat/ChatHeader.tsx`                                   | +6      | Ged status beside the project name; opens setup                   |
+| `packages/provider-core/src/server/orchestrationInstructions.ts`                | +6/−2   | Per-turn agent instructions carry Ged's (`gedInstructions.ts`)    |
+| `packages/provider-core/src/server/runtimeInstructions.ts`                      | +1      | Nudges agents toward the repo’s commit and PR naming conventions  |
 
 The Claude metering backport is retired at upstream `30084f0018c5751a07291222e8d04e16d513700a`: upstream now owns the shared process-environment merge in `ClaudeHome.ts`, including settings entrypoint precedence and inherited-session cleanup. Do not restore the duplicate Ged helper.
 
@@ -118,11 +119,19 @@ constant swap; none changes behavior beyond the name, origin, or path it carries
 | Desktop identity | `apps/desktop/src/app/{DesktopEnvironment,DesktopAppIdentity,DesktopEarlyElectronStartup,DesktopUserData,DesktopLegacyLocalStorage,DesktopStatePaths,DesktopStartupRecovery}.ts`, `apps/desktop/src/{compileCache.ts,electron/ElectronProtocol.ts,wsl/DesktopWslEnvironment.ts}`                                                                                                                                                                    | App name, bundle id, URL scheme, userData and home directories                                                                                                                                                                 |
 | Server identity  | `apps/server/src/{os-jank.ts,httpCors.ts,serviceLauncher.ts,cli/browser.ts,triage/{triagePrompt,TriageService}.ts,cloud/bootService.ts,project/AgentSessionScanner.ts,project/ManagedProjectFolders.ts,provider/ModelManifest.ts,telemetry/AnalyticsService.ts,policy/policyTemplates.ts,cli/policy.ts,cli/install.ts,cloud/servicePreflight.ts,terminal/Manager.ts,cliCompileCache.ts}`, `apps/server/scripts/{migrate-dev-db,t3-sqlite-state}.ts` | Home dir, OS service names, origins, repo links, policy template names, compile cache folder, terminal program name and installer guidance; T3's analytics key removed (telemetry off)                                         |
 | Shared identity  | `packages/shared/src/{cliRelease,codexAuthHandoff,providerAuthReturnUrl,remote,promptLinks,threadLinks,managedPolicyFile}.ts`, `packages/contracts/src/t3ProjectFile.ts`, `packages/source-control-github/src/server/githubStackRebase.ts`, `packages/ssh/src/tunnel.ts`                                                                                                                                                                            | Release repo, app scheme (copied thread and prompt links open `gedcode://`, not T3's hosted app), schema text, rebase committer, managed policy locations, SSH download-failure guidance                                       |
-| Web identity     | `apps/web/{index.html,vite.config.ts}`, `apps/web/src/{branding.ts,legalLinks.ts,lib/bootError.ts,components/T3Wordmark.tsx,components/GitHubStarPrompt.tsx,components/desktopUpdate.logic.ts,components/settings/pairingUrls.ts,components/sidebar/SidebarChrome.tsx,components/onboarding/WelcomePage.tsx,components/settings/{SettingsPanels.tsx,settingsSearch.ts}}`; `MobileAppSettingsRow.tsx` is deleted                                     | Name, mark, links, privacy claims; no T3 hosted app or mobile app. The Welcome page's phone section needs T3 cloud config, which Ged builds lack, so it never renders. The sidebar name is also centered (layout classes only) |
+| Web identity     | `apps/web/{index.html,vite.config.ts}`, `apps/web/src/{branding.ts,legalLinks.ts,lib/bootError.ts,components/T3Wordmark.tsx,components/GitHubStarPrompt.tsx,components/desktopUpdate.logic.ts,components/settings/pairingUrls.ts,components/sidebar/SidebarChrome.tsx,components/onboarding/WelcomePage.tsx,components/settings/{SettingsPanels.tsx,settingsSearch.ts}}`; `MobileAppSettingsRow.tsx` is deleted                                     | Name, mark, links, privacy claims; no T3 hosted app or mobile app. The Welcome page requires a branded mobile download URL, which GedCode leaves unset in every build. The sidebar name is also centered (layout classes only) |
 | Build            | `scripts/build-desktop-artifact.ts` (+15), `scripts/dev-runner.ts`, `.env.example`                                                                                                                                                                                                                                                                                                                                                                  | Product name rewritten at stage time; no T3 cloud identifiers                                                                                                                                                                  |
 | Art              | `assets/{prod,nightly,dev}/**`, `apps/web/public/*` icons, `apps/desktop/resources/dmg/*.svg`                                                                                                                                                                                                                                                                                                                                                       | GedCode icons and DMG text, replaced wholesale                                                                                                                                                                                 |
 | CLI and names    | `apps/server/src/{binCli.ts,cli/invocation.ts,git/GitManager.ts}`, `apps/desktop/src/app/{DesktopCliShim,DesktopCliCommand}.ts`, `packages/shared/src/git.ts`, `packages/contracts/src/settings.ts`, `packages/source-control-bitbucket/src/server/BitbucketApi.ts`                                                                                                                                                                                 | `gedcode` command and launcher, `gedcode.json`, `gedcode/` branch prefix                                                                                                                                                       |
 | Tests and triage | Tests that assert the identity, wherever they live (`git diff --name-only upstream/main...HEAD -- '*.test.ts' '*.test.tsx'`), `.github/triage/PLAYBOOK.md`                                                                                                                                                                                                                                                                                          | Restate upstream's assertions for the new identity and for Ged's instruction sections                                                                                                                                          |
+
+`apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx` uses the branding download URL
+for the install prompt in the empty device list.
+
+`apps/server/src/feedback/FeedbackReport.ts` accepts GedCode CLI command names through the same
+exact command allowlist used upstream. Arguments and unknown commands resolve to `general`.
+`packages/shared/src/otelEnvironment.ts` keeps `isCiEnvironment` local to relay tracing because
+GedCode's product analytics uses explicit opt-in.
 
 The same rule shapes CI. Upstream's workflows are **not** edited: the ones that cannot run here —
 Blacksmith runners, T3's Cloudflare and hosting credentials, the dropped mobile app, T3's

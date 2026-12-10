@@ -1,4 +1,4 @@
-import { fileBasename } from "@t3tools/shared/path";
+import { fileDisplayName } from "@t3tools/shared/path";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import type { EnvironmentPresentation } from "../../state/environments";
 import type { ResolvedSettingsScope, SettingsScopeSearch } from "./settingsScope";
@@ -24,9 +24,11 @@ export function settingsScopeEnvironmentLabels(
       other.environmentId !== environment.environmentId && other.label === environment.label,
   );
   const address = settingsScopeEnvironmentAddress(environment);
-  const secondary = duplicates.some((other) => settingsScopeEnvironmentAddress(other) === address)
-    ? environment.displayUrl || environment.environmentId
-    : address;
+  const secondary = duplicates.some((other) => other.displayUrl === environment.displayUrl)
+    ? environment.environmentId
+    : duplicates.some((other) => settingsScopeEnvironmentAddress(other) === address)
+      ? environment.displayUrl || environment.environmentId
+      : address;
   return {
     primary: environment.label,
     secondary: duplicates.length ? secondary : "",
@@ -134,8 +136,8 @@ export function settingsScopeCheckoutLabel(
   checkout: ScopeCheckout,
   checkouts: readonly ScopeCheckout[],
 ) {
-  const name = fileBasename(checkout.workspaceRoot);
-  return checkouts.filter((other) => fileBasename(other.workspaceRoot) === name).length > 1
+  const name = fileDisplayName(checkout.workspaceRoot);
+  return checkouts.filter((other) => fileDisplayName(other.workspaceRoot) === name).length > 1
     ? checkout.workspaceRoot
     : name;
 }

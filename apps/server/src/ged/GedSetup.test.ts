@@ -93,10 +93,10 @@ it.effect("installs the same land gate this repository runs", () =>
   }).pipe(Effect.provide(layer)),
 );
 
-it("accepts a verdict naming any built-in provider, and no other", () => {
+it("accepts verdicts from built-in drivers and the legacy Grok driver", () => {
   const listed = /const DRIVER_KINDS = new Set\(\[([^\]]*)\]\)/.exec(LAND_GATE)?.[1] ?? "";
   const kinds = [...listed.matchAll(/"([^"]+)"/g)].map(([, kind]) => kind);
   expect(kinds.toSorted()).toEqual(
-    BUILT_IN_DRIVERS.map(({ driverKind }) => driverKind.toLowerCase()).toSorted(),
+    [...BUILT_IN_DRIVERS.map(({ driverKind }) => driverKind.toLowerCase()), "grok"].toSorted(),
   );
 });
