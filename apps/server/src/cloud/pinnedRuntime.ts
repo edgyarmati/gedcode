@@ -1,3 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off - Node verifies the Ed25519 release signature.
+import * as NodeCrypto from "node:crypto";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -30,6 +32,11 @@ import * as HttpObservability from "@t3tools/shared/httpObservability";
 import * as ProcessRunner from "../processRunner.ts";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import {
+  CLI_RELEASE_CHECKSUMS_SIGNATURE_FILE,
+  GED_LINUX_RELEASE_SIGNING_PUBLIC_KEY,
+  LINUX_RUNTIME_SIGNATURE_MARKER,
+} from "../ged/linuxReleaseSignature.ts";
+import {
   isExactServiceVersion,
   parseServiceState,
   SERVICE_LAUNCHER_CONTEXT_ENV,
@@ -59,6 +66,9 @@ export function pinnedRuntimeCommand(paths: PinnedRuntimePaths): {
 export function pinnedRuntimeVersionsDir(path: Path.Path, baseDir: string): string {
   return path.join(baseDir, PINNED_RUNTIME_DIR, "versions");
 }
+
+export const posixRuntimeLauncherNames = (platform: NodeJS.Platform) =>
+  platform === "linux" ? (["gedcode", "t3"] as const) : (["t3"] as const);
 
 export function pinnedRuntimePaths(
   path: Path.Path,
@@ -496,6 +506,22 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
             () => fetchChecksumsFromApi,
           ),
         );
+  if (input.platform === "linux") {
+    const signature = yield* fetchNamedReleaseAsset(
+      input,
+      CLI_RELEASE_CHECKSUMS_SIGNATURE_FILE,
+      "downloading the GedCode release signature",
+      false,
+      releaseAssets,
+    );
+    const step = "verifying the GedCode release signature";
+    const verified = yield* Effect.try({
+      try: () =>
+        NodeCrypto.verify(null, checksumsBytes, GED_LINUX_RELEASE_SIGNING_PUBLIC_KEY, signature),
+      catch: (cause) => new PinnedRuntimeInstallError({ step, cause }),
+    });
+    if (!verified) return yield* new PinnedRuntimeInstallError({ step });
+  }
   const checksums = parseChecksums(new TextDecoder().decode(checksumsBytes));
   const expected = checksums.get(fileName);
   if (expected === undefined) {
@@ -512,7 +538,8 @@ const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
 export const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInstallError =>
   isPinnedRuntimeInstallError(error) &&
   (error.step.startsWith("finding ") ||
-    (error.step.startsWith("downloading the t3 release") &&
+    ((error.step.startsWith("downloading the t3 release") ||
+      error.step === "downloading the GedCode release signature") &&
       HttpClientError.isHttpClientError(error.cause) &&
       error.cause.response?.status === 404));
 
@@ -521,6 +548,14 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
 ) {
   const { fs } = input;
   const paths = pinnedRuntimePaths(input.path, input.baseDir, input.version, input.platform);
+  const needsSignature = input.platform === "linux";
+  const signatureMarker = input.path.join(paths.versionDir, LINUX_RUNTIME_SIGNATURE_MARKER);
+  const cachedSignatureVerified = needsSignature
+    ? fs.stat(signatureMarker).pipe(
+        Effect.map((stat) => stat.type === "File"),
+        Effect.orElseSucceed(() => false),
+      )
+    : Effect.succeed(true);
   const [versionDirExists, entryExists, sentinel] = yield* Effect.all([
     fs.exists(paths.versionDir),
     fs.exists(paths.entryPath),
@@ -533,6 +568,11 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
   const alreadyPinned =
     entryExists && Option.isSome(sentinel) && sentinel.value.trim() === input.version;
   if (alreadyPinned) {
+    if (!(yield* cachedSignatureVerified)) {
+      return yield* new PinnedRuntimeInstallError({
+        step: "refusing an unsigned cached GedCode runtime; remove it from the host while it is stopped and retry",
+      });
+    }
     if (input.requirePublishedRelease === true) {
       const platformKey = cliArchivePlatformKey(input.platform, input.arch);
       if (platformKey === undefined) {
@@ -596,6 +636,19 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
 
     input.onProgress?.({ stage: "validate" });
     yield* input.validate(stagingPaths);
+    if (needsSignature) {
+      yield* fs
+        .writeFileString(input.path.join(stagingDir, LINUX_RUNTIME_SIGNATURE_MARKER), "")
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new PinnedRuntimeInstallError({
+                step: "recording the verified GedCode release signature",
+                cause,
+              }),
+          ),
+        );
+    }
     yield* fs
       .writeFileString(stagingPaths.sentinelPath, `${input.version}\n`)
       .pipe(
@@ -610,6 +663,7 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
         Effect.all([
           fs.exists(paths.entryPath),
           fs.readFileString(paths.sentinelPath).pipe(Effect.option),
+          cachedSignatureVerified,
         ]).pipe(
           Effect.mapError(
             (checkCause) =>
@@ -618,8 +672,9 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
                 cause: checkCause,
               }),
           ),
-          Effect.flatMap(([publishedEntryExists, publishedSentinel]) =>
+          Effect.flatMap(([publishedEntryExists, publishedSentinel, publishedSignatureVerified]) =>
             publishedEntryExists &&
+            publishedSignatureVerified &&
             Option.isSome(publishedSentinel) &&
             publishedSentinel.value.trim() === input.version
               ? Effect.succeed(false)
@@ -673,6 +728,22 @@ export function launcherOwnsVersionsDir(
   const relative = path.relative(versionsDir, path.resolve(candidate));
   return relative.length > 0 && !relative.startsWith("..") && !path.isAbsolute(relative);
 }
+
+export const runtimeContainsLauncher = Effect.fnUntraced(function* (
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  realVersionsDir: string,
+  launcher: string,
+) {
+  const directory = path.dirname(launcher);
+  const realDirectory = yield* fs.realPath(directory).pipe(Effect.orElseSucceed(() => directory));
+  // Resolve the directory only. An external launcher may link to the runtime executable.
+  return launcherOwnsVersionsDir(
+    path,
+    realVersionsDir,
+    path.join(realDirectory, path.basename(launcher)),
+  );
+});
 
 /**
  * A launch agent's PATH names the runtime it was installed with, and a launcher started before an
@@ -802,22 +873,22 @@ export const findPosixLaunchers = Effect.fn("cloud.pinned_runtime.find_posix_lau
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const environment = yield* HostProcess.Environment;
+    const platform = yield* HostProcess.Platform;
     const launchers: Array<string> = [];
+    const realPath = (file: string) =>
+      fs.realPath(file).pipe(Effect.orElseSucceed(() => undefined));
+    const realVersionsDir = yield* realPath(input.versionsDir);
+    if (realVersionsDir === undefined) return launchers;
     const linkTarget = yield* fs.readLink(input.launchedAs).pipe(Effect.option);
     if (Option.isSome(linkTarget)) {
       const resolved = path.resolve(path.dirname(input.launchedAs), linkTarget.value);
       if (!isVersionExecutable(path, input.versionsDir, resolved)) return launchers;
-      launchers.push(input.launchedAs);
+      if (!(yield* runtimeContainsLauncher(fs, path, realVersionsDir, input.launchedAs))) {
+        launchers.push(input.launchedAs);
+      }
     }
-    const realPath = (file: string) =>
-      fs.realPath(file).pipe(Effect.orElseSucceed(() => undefined));
     const executable = yield* realPath(input.launchedAs);
-    const realVersionsDir = yield* realPath(input.versionsDir);
-    if (
-      executable === undefined ||
-      realVersionsDir === undefined ||
-      !isVersionExecutable(path, realVersionsDir, executable)
-    ) {
+    if (executable === undefined || !isVersionExecutable(path, realVersionsDir, executable)) {
       return launchers;
     }
     const recorded = yield* fs
@@ -825,23 +896,28 @@ export const findPosixLaunchers = Effect.fn("cloud.pinned_runtime.find_posix_lau
       .pipe(Effect.orElseSucceed(() => ""));
     const cwd = yield* HostProcess.WorkingDirectory;
     const searchPath = environment["PATH"] ?? "";
+    const names = posixRuntimeLauncherNames(platform);
+    const binDir =
+      environment["T3CODE_INSTALL_BIN_DIR"] ||
+      path.join(yield* HostProcess.HomeDirectory, ".local", "bin");
     const candidates = [
       // PATH first, resolved like the shell does: it decides which t3 the user runs. An empty
       // entry of a nonempty PATH is the working directory; an empty PATH searches nothing.
-      ...(searchPath.length === 0 ? [] : searchPath.split(":")).map((directory) =>
-        path.resolve(cwd, directory || ".", "t3"),
+      ...(searchPath.length === 0 ? [] : searchPath.split(":")).flatMap((directory) =>
+        names.map((name) => path.resolve(cwd, directory || ".", name)),
       ),
-      path.join(
-        environment["T3CODE_INSTALL_BIN_DIR"] ||
-          path.join(yield* HostProcess.HomeDirectory, ".local", "bin"),
-        "t3",
-      ),
+      ...names.map((name) => path.join(binDir, name)),
       ...recorded.split(/\r?\n/),
     ].filter((candidate) => path.isAbsolute(candidate));
     for (const candidate of candidates) {
       // The script itself, so an alias that links to it keeps working.
       const script = yield* realPath(candidate);
-      if (script === undefined || launchers.includes(script)) continue;
+      if (
+        script === undefined ||
+        launchers.includes(script) ||
+        launcherOwnsVersionsDir(path, realVersionsDir, script)
+      )
+        continue;
       // Like the shell, pass over a script nobody can execute.
       const info = yield* fs.stat(script).pipe(Effect.option);
       if (Option.isNone(info) || (info.value.mode & 0o111) === 0) continue;
@@ -888,7 +964,7 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const home = yield* HostProcess.HomeDirectory;
-  const launcherName = platform === "win32" ? "t3.cmd" : "t3";
+  const launcherNames = platform === "win32" ? ["t3.cmd"] : posixRuntimeLauncherNames(platform);
   const launchersFile = path.join(baseDir, PINNED_RUNTIME_DIR, PINNED_RUNTIME_LAUNCHERS_FILE);
   const recorded = (yield* fs.readFileString(launchersFile).pipe(Effect.orElseSucceed(() => "")))
     .split(/\r?\n/)
@@ -898,7 +974,7 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
     ...(environment["PATH"] ?? environment["Path"] ?? "").split(platform === "win32" ? ";" : ":"),
   ]
     .filter((directory) => path.isAbsolute(directory))
-    .map((directory) => path.join(directory, launcherName));
+    .flatMap((directory) => launcherNames.map((name) => path.join(directory, name)));
   const versionsDir = pinnedRuntimeVersionsDir(path, baseDir);
   const realVersionsDir = yield* fs
     .realPath(versionsDir)
@@ -932,7 +1008,7 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
       platform !== "win32" &&
       scriptTarget === undefined &&
       (parent === versionsDir || parent === realVersionsDir) &&
-      target === path.join(realVersionsDir, path.basename(entryDir), path.basename(launcher))
+      target === path.join(realVersionsDir, path.basename(entryDir), "t3")
     ) {
       continue;
     }

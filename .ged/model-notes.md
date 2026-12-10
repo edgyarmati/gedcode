@@ -5,3 +5,5 @@ uses what it can and says so in the thread. Empty means the lead chooses within 
 
 For the legacy upgrade / failed-import recovery task, the user prefers
 `openai-codex/gpt-6.1-sol` for implementation and review.
+
+For the remote server update work, GPT-6.2 Astra reviews first, then Claude reviews once Astra approves.

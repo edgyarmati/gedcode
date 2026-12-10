@@ -1,9 +1,9 @@
-# Publishes a GedCode macOS release and its signed Sparkle update feed.
+# Publishes GedCode for macOS and the signed Linux CLI archives for stable releases.
 #
 # Upstream's release workflows publish the npm `t3` and `@t3code/*` packages
 # and build on Blacksmith runners; they stay disabled here and untouched. This
-# is our release path: one Apple Silicon build, ad-hoc signed, updated through
-# Sparkle instead of electron-updater so no Apple Developer ID is needed.
+# is our release path. The Apple Silicon app is ad-hoc signed and uses Sparkle,
+# and Linux installs verify the signed manifest before extracting an archive.
 #
 # The feed is the trust boundary for every installed copy, so this workflow
 # fails closed: nothing is published unless the signing seed matches the key
@@ -24,19 +24,20 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ged-release
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Release macOS arm64
-    runs-on: macos-15
-    timeout-minutes: 60
-    env:
-      SPARKLE_BIN: apps/desktop/node_modules/electron-sparkle-updater/native/vendor/bin
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Resolve version
         id: version
@@ -64,6 +65,86 @@ jobs:
             echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
 
+  linux:
+    name: Build Linux CLI (${{ matrix.arch }})
+    needs: version
+    if: needs.version.outputs.prerelease == 'false'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            rust_target: x86_64-unknown-linux-gnu
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            rust_target: aarch64-unknown-linux-gnu
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Install Linux packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libatomic1 patchelf
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Build and verify the CLI archive
+        env:
+          APP_VERSION: ${{ needs.version.outputs.version }}
+          CLI_ARCH: ${{ matrix.arch }}
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: |
+          set -euo pipefail
+          vp run --filter t3 build
+          node scripts/apply-web-brand-assets.ts production apps/server/dist/client
+          node apps/server/scripts/cli.ts build-exe --gedcode --verbose
+
+          cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "$RUST_TARGET"
+          monitor="$RUNNER_TEMP/cli-resource-monitor"
+          mkdir -p "$monitor/linux-$CLI_ARCH"
+          cp "native/resource-monitor/target/$RUST_TARGET/release/t3-resource-monitor" "$monitor/linux-$CLI_ARCH"
+
+          node scripts/build-cli-archive.ts --gedcode --platform linux --arch "$CLI_ARCH" \
+            --version "$APP_VERSION" --resource-monitor-dir "$monitor"
+          node scripts/smoke-cli-archive.ts --gedcode --expect-version "$APP_VERSION" \
+            --archive "release-cli/t3-$APP_VERSION-linux-$CLI_ARCH.tar.gz"
+
+      - name: Upload the verified CLI archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ged-linux-${{ matrix.arch }}
+          path: release-cli/t3-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
+  macos:
+    name: Build macOS arm64
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      SPARKLE_BIN: apps/desktop/node_modules/electron-sparkle-updater/native/vendor/bin
+    steps:
       # Fail before a long build rather than after it.
       - name: Require the Sparkle signing key
         env:
@@ -77,6 +158,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          persist-credentials: false
           # `.repos/` holds vendored reference checkouts the build never reads.
           sparse-checkout: |
             /*
@@ -97,7 +179,7 @@ jobs:
           targets: aarch64-apple-darwin
 
       - name: Align package versions to release version
-        run: node scripts/update-release-package-versions.ts "${{ steps.version.outputs.version }}"
+        run: node scripts/update-release-package-versions.ts "${{ needs.version.outputs.version }}"
 
       # GITHUB_REPOSITORY gives the app its update configuration; without it
       # the build ships with updates switched off.
@@ -109,7 +191,7 @@ jobs:
           xcodebuild -version
           vp run dist:desktop:artifact \
             --platform mac --target dmg --arch arm64 \
-            --build-version "${{ steps.version.outputs.version }}" \
+            --build-version "${{ needs.version.outputs.version }}" \
             --output-dir release-assets \
             --verbose
 
@@ -140,7 +222,7 @@ jobs:
           [[ "$(plutil -extract SUPublicEDKey raw -o - "$plist")" == "$expected_key" ]]
           plutil -extract SUFeedURL raw -o - "$plist" | grep -q '/sparkle-feed/appcast-'
           [[ "$(plutil -extract SURequireSignedFeed raw -o - "$plist")" == "true" ]]
-          [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$plist")" == "${{ steps.version.outputs.version }}" ]]
+          [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$plist")" == "${{ needs.version.outputs.version }}" ]]
 
           # Sparkle replaces the installed app in place; an app with another
           # identity would orphan the user's settings and permissions.
@@ -161,8 +243,8 @@ jobs:
       - name: Generate and verify the Sparkle feed
         env:
           SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
           args=(--tag "$TAG" --release-assets-dir release-assets --output-dir sparkle-feed --sparkle-bin "$SPARKLE_BIN")
@@ -171,26 +253,133 @@ jobs:
           if [[ -f "$notes" ]]; then args+=(--release-notes "$notes"); fi
           node scripts/sparkle/generate-feed.ts "${args[@]}"
 
+      - name: Upload macOS files and Sparkle feed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ged-macos-release
+          path: |
+            release-assets/*.dmg
+            release-assets/*.zip
+            sparkle-feed/*.xml
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
+  publish:
+    name: Publish release and Sparkle feed
+    needs: [version, linux, macos]
+    if: >-
+      !cancelled() && needs.macos.result == 'success' &&
+      (needs.linux.result == 'success' ||
+        (needs.version.outputs.prerelease == 'true' && needs.linux.result == 'skipped'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Download macOS files and Sparkle feed
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ged-macos-release
+
+      - name: Download Linux CLI archives
+        if: env.PRERELEASE == 'false'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ged-linux-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Setup Node
+        if: env.PRERELEASE == 'false'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Sign the Linux checksum manifest
+        if: env.PRERELEASE == 'false'
+        env:
+          GED_LINUX_RELEASE_SIGNING_KEY: ${{ secrets.GED_LINUX_RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          (cd release-assets && sha256sum "t3-$VERSION-linux-x64.tar.gz" "t3-$VERSION-linux-arm64.tar.gz" > SHA256SUMS)
+          node scripts/ged/linux-cli-signature.mjs sign release-assets/SHA256SUMS
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
           set -euo pipefail
-          flags=(--title "GedCode $VERSION" --generate-notes --target "$GITHUB_SHA")
+          commit="$(git rev-parse HEAD)"
+          matching_ref="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" | jq -r --arg ref "refs/tags/$TAG" '.[] | select(.ref == $ref) | .ref')"
+          if [[ -n "$matching_ref" ]]; then
+            tagged_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+            if [[ "$tagged_commit" != "$commit" ]]; then
+              echo "::error::$TAG points to $tagged_commit instead of the release build commit $commit."
+              exit 1
+            fi
+          fi
+          flags=(--title "GedCode $VERSION" --generate-notes --target "$commit")
+          assets=(release-assets/*.dmg release-assets/*.zip)
           notes="docs/ged/releases/$VERSION.md"
           if [[ -f "$notes" ]]; then flags+=(--notes-file "$notes"); fi
           if [[ "$PRERELEASE" == "true" ]]; then
             flags+=(--prerelease)
-          fi
-          # A rerun after a later step failed finds the release already made.
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/*.dmg release-assets/*.zip --clobber
-            if [[ -f "$notes" ]]; then gh release edit "$TAG" --notes-file "$notes"; fi
           else
-            gh release create "$TAG" "${flags[@]}" release-assets/*.dmg release-assets/*.zip
+            assets+=("release-assets/t3-$VERSION-linux-x64.tar.gz" "release-assets/t3-$VERSION-linux-arm64.tar.gz" release-assets/SHA256SUMS release-assets/SHA256SUMS.sig)
+          fi
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          if ! draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"; then
+            gh release create "$TAG" "${flags[@]}" --draft
+            draft=true
+          fi
+          if [[ -z "$matching_ref" ]]; then
+            draft_commit="$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)"
+            if [[ "$draft_commit" != "$commit" ]]; then
+              echo "::error::$TAG targets $draft_commit instead of the release build commit $commit."
+              exit 1
+            fi
+          fi
+
+          # A rerun reuses identical assets and can fill missing files only on a draft.
+          existing_assets="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          missing_assets=()
+          published="$(mktemp -d)"
+          trap 'rm -rf "$published"' EXIT
+          for asset in "${assets[@]}"; do
+            name="${asset##*/}"
+            if grep -Fxq -- "$name" <<< "$existing_assets"; then
+              gh release download "$TAG" --pattern "$name" --dir "$published"
+              if ! cmp -s "$asset" "$published/$name"; then
+                echo "::error::$TAG already contains different bytes for $name."
+                exit 1
+              fi
+            elif [[ "$draft" == "true" ]]; then
+              missing_assets+=("$asset")
+            else
+              echo "::error::$TAG was published without $name."
+              exit 1
+            fi
+          done
+          if [[ "$draft" == "true" ]]; then
+            if (( ${#missing_assets[@]} > 0 )); then
+              gh release upload "$TAG" "${missing_assets[@]}"
+            fi
+            gh release edit "$TAG" --draft=false
           fi
 
       - name: Publish the update feed

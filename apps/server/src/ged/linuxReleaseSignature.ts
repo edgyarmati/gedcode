@@ -1,0 +1,7 @@
+export const CLI_RELEASE_CHECKSUMS_SIGNATURE_FILE = "SHA256SUMS.sig";
+export const LINUX_RUNTIME_SIGNATURE_MARKER = ".gedcode-signature-verified";
+
+export const GED_LINUX_RELEASE_SIGNING_PUBLIC_KEY: string = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAv/nr02KTGrxWd5zCKSG1xYSqJ+Q2Nok9uH3qhSHJggY=
+-----END PUBLIC KEY-----
+`;

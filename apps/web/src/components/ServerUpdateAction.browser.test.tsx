@@ -12,21 +12,10 @@ type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
 const testState = vi.hoisted(() => ({
   updateServer: vi.fn(),
   toast: vi.fn(),
-  clipboard: vi.fn(),
   sessionAtom: null as unknown,
   serverVersions: new Map<string, string>(),
 }));
 
-vi.mock(import("~/hooks/useCopyToClipboard"), async (original) => ({
-  ...(await original()),
-  useCopyToClipboard: ((options: { onCopy: (context: { command: string }) => void }) => ({
-    copyToClipboard: (command: string, context: { command: string }) => {
-      testState.clipboard(command);
-      options.onCopy(context);
-    },
-    isCopied: false,
-  })) as never,
-}));
 vi.mock(import("~/state/session"), async (original) => {
   const actual = await original();
   return {
@@ -94,7 +83,6 @@ function setSession(session: SessionResult) {
 function setup(): Disposable {
   testState.updateServer.mockReset();
   testState.toast.mockReset();
-  testState.clipboard.mockReset();
   testState.serverVersions.clear();
   sessionAtom = Atom.make<SessionResult>(AsyncResult.success(currentSession));
   testState.sessionAtom = sessionAtom;
@@ -132,6 +120,20 @@ function renderAction(props: Partial<Parameters<typeof ServerUpdateAction>[0]> =
 }
 
 describe("ServerUpdateAction", () => {
+  it("links an older source-built server to GedCode's host update instructions", async () => {
+    using _state = setup();
+    testState.serverVersions.set("env-test", "0.7.0");
+    await using screen = await renderAction({
+      selfUpdate: null,
+      targetVersion: "0.8.1",
+      appearance: "icon",
+    });
+    await expect
+      .element(screen.getByRole("link", { name: "Update GedCode on Test server" }))
+      .toHaveAttribute("href", expect.stringContaining("edgyarmati/gedcode/blob/main/docs/ged/"));
+    expect(screen.container.querySelector("button")).toBeNull();
+  });
+
   it.each([
     { serverUpdateScope: undefined, scopes: ["orchestration:operate"], allowed: true },
     {

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { SshHttpBridgeError } from "@t3tools/ssh/errors";
+import { SshHttpBridgeError, SshLaunchError } from "@t3tools/ssh/errors";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -11,6 +11,7 @@ import {
   DesktopSshEnvironmentRequestError,
   fetchSshEnvironmentDescriptor,
 } from "./sshEnvironment.ts";
+import { resolveDesktopSshCliRunner } from "../../ssh/DesktopSshEnvironment.ts";
 
 function jsonResponse(request: HttpClientRequest.HttpClientRequest, body: unknown, status = 200) {
   return HttpClientResponse.fromWeb(
@@ -34,6 +35,25 @@ function layerHttpClient(
 }
 
 describe("SSH environment IPC", () => {
+  it.effect("only supplies a runner for a configured development checkout", () =>
+    Effect.gen(function* () {
+      const entryPoint = "/remote/workspace/apps/server/src/bin.ts";
+      const devRemoteT3ServerEntryPath = Option.some(entryPoint);
+      const packaged = yield* Effect.flip(
+        resolveDesktopSshCliRunner({ isDevelopment: false, devRemoteT3ServerEntryPath }),
+      );
+      assert.instanceOf(packaged, SshLaunchError);
+      assert.include(packaged.message, "Tailscale");
+
+      const development = yield* resolveDesktopSshCliRunner({
+        isDevelopment: true,
+        devRemoteT3ServerEntryPath,
+      });
+      assert.equal(development.nodeScriptPath, entryPoint);
+      assert.isUndefined(development.archiveVersion);
+    }),
+  );
+
   it.effect("rejects non-loopback HTTP endpoints before issuing a request", () => {
     let requestCount = 0;
     const layer = layerHttpClient((request) =>

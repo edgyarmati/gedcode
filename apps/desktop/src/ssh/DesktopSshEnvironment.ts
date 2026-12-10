@@ -4,7 +4,6 @@ import type {
   DesktopSshEnvironmentTarget,
   DesktopSshEnvironmentEnsureOptions,
 } from "@t3tools/contracts";
-import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 import * as NetService from "@t3tools/shared/Net";
 import * as SshAuth from "@t3tools/ssh/auth";
 import { resolveSshTarget } from "@t3tools/ssh/command";
@@ -79,26 +78,31 @@ export class DesktopSshEnvironment extends Context.Service<
 >()("@t3tools/desktop/ssh/DesktopSshEnvironment") {}
 
 export interface DesktopSshEnvironmentLayerOptions {
-  readonly resolveCliRunner?: Effect.Effect<SshTunnel.RemoteT3RunnerOptions>;
+  readonly resolveCliRunner?: Effect.Effect<SshTunnel.RemoteT3RunnerOptions, SshLaunchError>;
   readonly resolveLauncherId?: Effect.Effect<string | null>;
 }
 
 export const resolveDesktopSshCliRunner = (
-  environment: DesktopEnvironment.DesktopEnvironment["Service"],
-  env: NodeJS.ProcessEnv,
-): SshTunnel.RemoteT3RunnerOptions => {
+  environment: Pick<
+    DesktopEnvironment.DesktopEnvironment["Service"],
+    "isDevelopment" | "devRemoteT3ServerEntryPath"
+  >,
+): Effect.Effect<SshTunnel.RemoteT3RunnerOptions, SshLaunchError> => {
   const devRemoteEntryPath = Option.getOrUndefined(environment.devRemoteT3ServerEntryPath);
   if (environment.isDevelopment && devRemoteEntryPath !== undefined) {
-    return {
+    return Effect.succeed({
       nodeScriptPath: devRemoteEntryPath,
       nodeEngineRange: serverPackageJson.engines.node,
-    };
+    });
   }
-  const releaseBaseUrl = env[CLI_RELEASE_BASE_URL_ENV]?.trim() || undefined;
-  return {
-    archiveVersion: environment.appVersion,
-    ...(releaseBaseUrl === undefined ? {} : { releaseBaseUrl }),
-  };
+  // The archive runner still trusts upstream t3 installations and an unsigned manifest.
+  return Effect.fail(
+    new SshLaunchError({
+      message:
+        "Desktop-managed SSH setup is unavailable in GedCode. Connect over Tailscale or your local network.",
+      stdout: "",
+    }),
+  );
 };
 
 // Remote servers record this ID as their owner, so it has to outlive restarts,

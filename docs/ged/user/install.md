@@ -5,7 +5,8 @@ machine where the agents will work first.
 
 ## Requirements
 
-- A Mac with Apple Silicon (arm64). No Windows, Linux or Intel Mac builds are published.
+- A Mac with Apple Silicon (arm64) for the desktop app. Stable releases provide command-line
+  server archives for Linux x64 and arm64 with glibc. The background service requires systemd user services.
 - At least one installed, authenticated provider before you start a thread. You can open GedCode first
   and configure providers afterwards. See [Providers](./providers.md).
 
@@ -19,10 +20,37 @@ machine where the agents will work first.
 
 You only do this once. After that, updates install automatically from inside the app.
 
+## Install a Linux server
+
+Choose a stable [GitHub release](https://github.com/edgyarmati/gedcode/releases) that lists a Linux
+archive for your CPU (`linux-x64` for `x86_64`, `linux-arm64` for `aarch64`). Download the archive,
+`SHA256SUMS`, and `SHA256SUMS.sig` from that release.
+Save the PEM public key from the [GedCode source](../../../apps/server/src/ged/linuxReleaseSignature.ts)
+as `gedcode-linux-release.pem` in the same directory. With OpenSSL installed, set the archive name
+to the file you downloaded. Run the verification and extraction together.
+
+```bash
+archive='t3-<version>-linux-x64.tar.gz'
+openssl pkeyutl -verify -pubin -inkey gedcode-linux-release.pem -rawin \
+  -in SHA256SUMS -sigfile SHA256SUMS.sig &&
+  awk -v archive="$archive" '$2 == archive' SHA256SUMS | sha256sum --check &&
+  tar -xzf "$archive"
+```
+
+From the extracted directory, run `./gedcode service install` as your normal user. If you already
+run a GedCode server, follow the [migration steps](./remote-access.md#update-a-linux-server).
+The service needs a working systemd user session with lingering to run after logout and start at
+boot. If the install reports that lingering is disabled, an administrator can enable it with
+`sudo loginctl enable-linger "$(id -un)"` from your login session. Run GedCode itself as your normal user.
+
+To add the installed command to `~/.local/bin`, run
+`~/.gedcode/runtime/versions/<version>/gedcode install`. Replace `~/.gedcode` with your data directory
+if you passed a custom `--base-dir`. Add `~/.local/bin` to your shell's `PATH` if needed.
+
 ## The `gedcode` command
 
-Open **Settings → General → About** and choose **Install** next to the `gedcode` command setting. It
-adds a `gedcode` link to a folder on your `PATH`, like VS Code's `code`. Open a new terminal afterwards.
+On the desktop app, open **Settings → General → About** and choose **Install** next to the `gedcode`
+command setting. It adds a link to a folder on your `PATH`. Open a new terminal afterwards.
 **Remove** takes it off again.
 
 | Task                                               | Command                   |
@@ -57,9 +85,11 @@ enable the provider you want. Installation and login belong to the machine that 
 
 ## Updating
 
-GedCode checks for updates itself and installs them in the app after you confirm. Releases and
+The desktop app checks for updates and installs them after you confirm. Releases and
 release notes are on [GitHub Releases](https://github.com/edgyarmati/gedcode/releases). For background
 on how updates work, see [Sparkle updates](../sparkle-updates.md).
+
+For Linux background services, see [Update a Linux server](./remote-access.md#update-a-linux-server).
 
 If you use the T3 Code mobile app with GedCode, update from GedCode on the host. The mobile app's
 update list comes from T3 Code's releases.

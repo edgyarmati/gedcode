@@ -21,6 +21,7 @@ import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import rootPackageJson from "../package.json" with { type: "json" };
 import serverPackageJson from "../apps/server/package.json" with { type: "json" };
 
+import { GED_CLI_NAME, rebrandStagedBundles } from "./ged/identity.ts";
 import {
   createStagePatchedDependencies,
   createStageWorkspaceConfig,
@@ -589,6 +590,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   readonly arch: BuildArch;
   readonly version: string;
   readonly outputDir: string;
+  readonly gedcode: boolean;
   readonly resourceMonitorDir: Option.Option<string>;
   readonly notarySubmissionFile: Option.Option<string>;
 }) {
@@ -634,7 +636,12 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
 
   yield* Effect.log(`[cli-archive] Staging ${stem}...`);
   yield* fs.copyFile(builtExecutable, path.join(contentDir, executableName));
-  yield* stageWebClient(webClient, path.join(contentDir, "client"));
+  const stagedClient = path.join(contentDir, "client");
+  yield* stageWebClient(webClient, stagedClient);
+  if (input.gedcode && input.platform === "linux") {
+    yield* rebrandStagedBundles([stagedClient]);
+    yield* fs.symlink(executableName, path.join(contentDir, GED_CLI_NAME));
+  }
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
   yield* stageRuntimeExternals({
     repoRoot,
@@ -718,6 +725,10 @@ const command = Command.make(
       Flag.withDescription("Release version for the archive name."),
     ),
     outputDir: Flag.String("output-dir").pipe(Flag.withDefault("release-cli")),
+    gedcode: Flag.Boolean("gedcode").pipe(
+      Flag.withDescription("Linux: expose the GedCode command and brand the bundled web client."),
+      Flag.withDefault(false),
+    ),
     resourceMonitorDir: Flag.String("resource-monitor-dir").pipe(
       Flag.withDescription(
         "Directory laid out like dist/resource-monitor (defaults to apps/server/dist/resource-monitor).",

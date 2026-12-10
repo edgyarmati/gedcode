@@ -20,6 +20,7 @@ import {
   renderBootServiceTask,
   renderBootServiceUnit,
 } from "./cloud/bootService.ts";
+import { LINUX_RUNTIME_SIGNATURE_MARKER } from "./ged/linuxReleaseSignature.ts";
 import {
   databaseBackupBlocker,
   Launcher,
@@ -119,6 +120,7 @@ const writeFakeRuntime = (
       path.join(versionDir, ".install-complete"),
       `${path.basename(versionDir)}\n`,
     );
+    yield* fs.writeFileString(path.join(versionDir, LINUX_RUNTIME_SIGNATURE_MARKER), "");
     return entryPath;
   });
 
@@ -554,6 +556,11 @@ writeFileSync(new URL("./started", import.meta.url), "");
 process.exit(0);
 `,
       );
+      if (HostProcess.Platform.defaultValue() === "linux") {
+        const unsigned = path.join(root, "runtime", "versions", "2.0.0");
+        yield* writeFakeRuntime(fs, path, unsigned, "process.exit(2);\n");
+        yield* fs.remove(path.join(unsigned, LINUX_RUNTIME_SIGNATURE_MARKER));
+      }
 
       yield* Effect.promise(() =>
         expect(runLauncher(root)).rejects.toThrow("Active child exited unexpectedly (0)."),

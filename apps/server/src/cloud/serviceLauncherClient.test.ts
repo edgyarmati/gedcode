@@ -70,7 +70,7 @@ it.effect.each([
       const baseDir = path.join(root, ".t3");
       const exe = (version: string) => path.join(baseDir, "runtime/versions", version, "t3");
       const installed = path.join(root, ".local/bin/t3");
-      const recordedLauncher = path.join(root, "custom/bin/t3");
+      const recordedLauncher = path.join(root, "custom/bin/gedcode");
       for (const version of ["1.0.0", "1.1.0"]) {
         const file = exe(version);
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
@@ -252,6 +252,7 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
         const exe = (version: string) => path.join(baseDir, "runtime/versions", version, "t3");
         const installed = path.join(root, "custom/bin/t3");
         const onPath = path.join(root, "bin/t3");
+        const archiveAlias = path.join(path.dirname(exe("1.0.0")), "gedcode");
         for (const file of [exe("1.0.0"), exe("1.5.0"), exe("2.0.0")]) {
           yield* fs.makeDirectory(path.dirname(file), { recursive: true });
           yield* fs.writeFileString(file, "");
@@ -260,18 +261,20 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
         yield* fs.writeFileString(installed, posixLauncherScript(exe("1.5.0")), { mode: 0o755 });
         yield* fs.makeDirectory(path.dirname(onPath), { recursive: true });
         yield* fs.symlink(exe("1.0.0"), onPath);
+        yield* fs.symlink("t3", archiveAlias);
 
         yield* ServiceLauncherClient.repointLaunchers({ baseDir, targetVersion: "2.0.0" }).pipe(
           Effect.provideService(HostProcess.Environment, {
             HOME: root,
             T3CODE_INSTALL_BIN_DIR: path.dirname(installed),
-            PATH: path.dirname(onPath),
+            PATH: `${path.dirname(archiveAlias)}:${path.dirname(onPath)}`,
           }),
         );
 
         // The script is rewritten and the legacy symlink becomes one.
         assert.equal(yield* fs.readFileString(installed), posixLauncherScript(exe("2.0.0")));
         assert.equal(yield* fs.readFileString(onPath), posixLauncherScript(exe("2.0.0")));
+        assert.equal(yield* fs.readLink(archiveAlias), "t3");
       }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 

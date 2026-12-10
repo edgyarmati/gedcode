@@ -11,9 +11,11 @@ import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { vi } from "vite-plus/test";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
+import { signTestLinuxReleaseChecksums } from "../ged/linuxReleaseSignature.testkit.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
   ensurePinnedRuntimeInstalled,
@@ -25,6 +27,12 @@ import {
   prunePinnedRuntimes,
 } from "./pinnedRuntime.ts";
 import { SERVICE_LAUNCHER_CONTEXT_ENV, SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
+
+vi.mock(import("../ged/linuxReleaseSignature.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  GED_LINUX_RELEASE_SIGNING_PUBLIC_KEY: (await import("../ged/linuxReleaseSignature.testkit.ts"))
+    .testLinuxReleasePublicKey,
+}));
 
 const version = "1.2.3";
 const archiveName = `t3-${version}-linux-x64.tar.gz`;
@@ -38,10 +46,19 @@ const archiveHex = (bytes: Uint8Array) =>
 const validChecksums = archiveHex(archiveBytes).pipe(
   Effect.map((hex) => `${hex}  ${archiveName}\n`),
 );
-const releaseHttpClient = (checksums: string, requests: string[] = []) =>
+const releaseHttpClient = (
+  checksums: string,
+  requests: string[] = [],
+  signature = signTestLinuxReleaseChecksums(checksums),
+) =>
   HttpClient.make((request) => {
     requests.push(request.url);
-    const body = new URL(request.url).pathname.endsWith("/SHA256SUMS") ? checksums : archiveBytes;
+    const path = new URL(request.url).pathname;
+    const body = path.endsWith("/SHA256SUMS")
+      ? checksums
+      : path.endsWith("/SHA256SUMS.sig")
+        ? signature
+        : archiveBytes;
     return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(body)));
   });
 const extractingRunner = (fs: FileSystem.FileSystem, path: Path.Path, commands: string[] = []) =>
@@ -96,11 +113,45 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
       assert.deepEqual(pinnedRuntimeCommand(paths), { command: paths.entryPath, args: [] });
       assert.deepEqual(requests, [
         `https://releases.example/download/v${version}/SHA256SUMS`,
+        `https://releases.example/download/v${version}/SHA256SUMS.sig`,
         `https://releases.example/download/v${version}/${archiveName}`,
       ]);
       assert.deepEqual(commands, ["tar"]);
       assert.equal(yield* fs.readFileString(paths.sentinelPath), `${version}\n`);
       assert.isFalse(yield* fs.exists(path.join(paths.versionDir, "t3-runtime-archive")));
+    }),
+  );
+
+  it.effect("rejects a tampered signed manifest before downloading or extracting an archive", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "ged-linux-signature-" });
+      const checksums = yield* validChecksums;
+      const requests: string[] = [];
+      const commands: string[] = [];
+      const error = yield* ensurePinnedRuntimeInstalled({
+        baseDir,
+        version,
+        fs,
+        path,
+        platform: "linux",
+        arch: "x64",
+        httpClient: releaseHttpClient(
+          `${checksums}\n`,
+          requests,
+          signTestLinuxReleaseChecksums(checksums),
+        ),
+        runner: extractingRunner(fs, path, commands),
+        validate: () => Effect.void,
+      }).pipe(Effect.flip);
+      assert.instanceOf(error, PinnedRuntimeInstallError);
+      assert.equal(error.step, "verifying the GedCode release signature");
+      assert.deepEqual(
+        requests.map((url) => new URL(url).pathname.split("/").at(-1)),
+        ["SHA256SUMS", "SHA256SUMS.sig"],
+      );
+      assert.deepEqual(commands, []);
     }),
   );
 
@@ -144,6 +195,14 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
         platform: "linux",
         arch: "x64",
         httpClient: HttpClient.make((request) => {
+          if (request.url.endsWith("/SHA256SUMS.sig")) {
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(signTestLinuxReleaseChecksums(checksums)),
+              ),
+            );
+          }
           if (request.url.endsWith("/SHA256SUMS")) {
             checksumRanges.push(request.headers["range"]);
             const response = HttpClientResponse.fromWeb(request, new Response(checksums));

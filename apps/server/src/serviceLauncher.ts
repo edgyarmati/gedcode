@@ -7,6 +7,7 @@ import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
+import { LINUX_RUNTIME_SIGNATURE_MARKER } from "./ged/linuxReleaseSignature.ts";
 import { acquireServiceSelectionLock } from "./cloud/serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./cloud/userManagerOom.ts";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
@@ -826,11 +827,20 @@ async function recoverServiceState(
 async function runtimeExists(baseDir: string, version: string): Promise<boolean> {
   const paths = runtimePaths(baseDir, version);
   try {
-    const [entry, sentinel] = await Promise.all([
+    // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+    const needsSignature = process.platform === "linux";
+    const [entry, sentinel, signature] = await Promise.all([
       NodeFSP.stat(paths.entryPath),
       NodeFSP.readFile(paths.sentinelPath, "utf8"),
+      needsSignature
+        ? NodeFSP.stat(NodePath.join(paths.versionDir, LINUX_RUNTIME_SIGNATURE_MARKER))
+        : undefined,
     ]);
-    return entry.isFile() && sentinel.trim() === version;
+    return (
+      entry.isFile() &&
+      sentinel.trim() === version &&
+      (!needsSignature || signature?.isFile() === true)
+    );
   } catch {
     return false;
   }

@@ -3,8 +3,7 @@
 Connect from a browser, another desktop app, or the T3 Code app on your iPhone. The machine running
 GedCode must stay running and reachable while you work.
 
-Remote access in GedCode is direct: over your local network, Tailscale, or SSH. There is no hosted
-relay or hosted web app.
+Remote access in GedCode is direct over your local network or Tailscale.
 
 ## Use the T3 Code iPhone app
 
@@ -42,9 +41,9 @@ Links created in Settings can only be copied while the Connections page that cre
 
 ### Several routes to one machine
 
-A machine can have more than one route: LAN, Tailscale, another VPN, a public URL, or SSH. Pairing the
-same machine again over another address adds a route instead of a second machine. GedCode connects over
-the first route that answers and moves back to an earlier one when it works again. Select the route
+A machine can have several routes over LAN, Tailscale, another VPN, or a public URL. Pairing the same
+machine again over another address adds a route. GedCode connects over the first route that answers
+and moves back to an earlier one when it works again. Select the route
 count under the machine's name in **Settings → Connections** to reorder or remove routes.
 
 ## Tailscale HTTPS
@@ -68,19 +67,45 @@ use, choose another with `--tailscale-serve-port`. See `gedcode pair --help` for
 
 ## Desktop-managed SSH
 
-In the desktop app, open **Settings → Connections → Add environment**, choose **SSH**, and enter a host
-or SSH alias such as `user@example.com`. GedCode starts or reuses a server there and opens the port
-forward for you. Projects, provider credentials, and agent work stay on the remote machine.
+For a Linux host managed over SSH, [install the GedCode server](./install.md#install-a-linux-server)
+on the host, then pair over [Tailscale HTTPS](#tailscale-https) or [a private network](#pair-over-a-lan-or-private-network).
+The desktop-managed SSH setup is unavailable in GedCode.
 
-GedCode installs its server on the remote host from the GedCode release archives. Those archives
-are not published yet, so desktop-managed SSH does not work until a release ships them; use
-Tailscale or your local network in the meantime. The remote host also needs your
-[providers](./providers.md) installed.
-Provider CLIs must be on the `PATH` of a non-interactive login shell there; check with:
+## Update a Linux server
 
-```bash
-ssh user@example.com 'sh -lc "command -v claude codex"'
-```
+For a host running the GedCode background service, select **Update** for that machine when offered in
+**Settings → Connections** or run `gedcode update` on the host. Pass the original `--base-dir` if
+it differs from `~/.gedcode`. When the server restarts, your app reconnects once it's ready.
+
+If you started the server from source or with a custom systemd unit, switch to the background
+service once to enable app updates.
+
+1. Download and verify the [Linux archive](./install.md#install-a-linux-server). Record the Unix user,
+   data directory, bind address, port and any service environment or drop-ins in the old setup.
+2. Stop the old service and keep it from starting at boot. Back up the full data directory and keep
+   the old service definition and its overrides. The data directory includes the database, pairing
+   identity, settings and MCP sign-ins. Keep the backup private. If the old user unit is also called
+   `gedcode.service`, move its unit file and drop-ins out of systemd's unit directories after saving
+   them, then run `systemctl --user daemon-reload`.
+3. Keep the same data directory and Unix user. Set `T3CODE_HOST` and `T3CODE_PORT` to the previous
+   bind address and port in `service.env` inside that directory. Carry over any provider settings.
+   For an existing Tailscale Serve mapping, preserve its HTTPS address and the address and port it forwards to.
+   If GedCode previously configured the mapping with `--tailscale-serve`, set
+   `T3CODE_TAILSCALE_SERVE=true` and carry over `T3CODE_TAILSCALE_SERVE_PORT` if you set a custom port.
+   Use literal `KEY=VALUE` entries in `service.env`. Use a systemd user-unit drop-in for an explicit
+   provider `PATH`, and keep provider login files under the same user.
+4. From the extracted archive, run `./gedcode service install --base-dir "$base_dir"`, using your
+   absolute data directory for `$base_dir`. Run `./gedcode service status --base-dir "$base_dir"`.
+   Confirm that your paired app and MCP clients reconnect to the same address, provider tools work,
+   and the service comes up after a reboot.
+5. To update from the host, [add the installed command to your PATH](./install.md#install-a-linux-server)
+   using the same data directory. If the old source launcher occupies that location, move it aside
+   before installing the new one and keep it for rollback.
+
+If the switch fails, stop and uninstall the new user service, restore the stopped data backup and
+the old PATH launcher if you moved it, then restore and restart the old service. The backup reflects
+the point when you stopped the old service.
+Keep the two services from writing to the same data directory at the same time.
 
 ## Open a project on another machine
 

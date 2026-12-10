@@ -9,6 +9,7 @@ import * as Path from "effect/Path";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { rebrandStagedBundles } from "../../../scripts/ged/identity.ts";
 import { DEVELOPMENT_ICON_OVERRIDES } from "../../../scripts/lib/brand-assets.ts";
 import { cliAssets } from "../../../scripts/lib/cli-assets.ts";
 import { findEsmImportsOfExternalPackages } from "../../../scripts/lib/cli-executable-imports.ts";
@@ -105,6 +106,10 @@ const buildExeCmd = Command.make(
   "build-exe",
   {
     verbose: Flag.Boolean("verbose").pipe(Flag.withDefault(false)),
+    gedcode: Flag.Boolean("gedcode").pipe(
+      Flag.withDescription("Apply GedCode branding before embedding the CLI."),
+      Flag.withDefault(false),
+    ),
     target: Flag.String("target").pipe(
       Flag.withDescription(
         "Cross-build for <platform>-<arch> in nodejs.org naming (for example darwin-x64); defaults to the host.",
@@ -140,6 +145,7 @@ const buildExeCmd = Command.make(
         );
 
       yield* pack("bundle");
+      if (config.gedcode) yield* rebrandStagedBundles([cliAssetDir]);
       yield* pack("1");
 
       // Executables reject non-builtin imports even when bundling succeeds; inspect the emitted graph.

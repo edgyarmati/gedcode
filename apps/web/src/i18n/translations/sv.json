@@ -7728,40 +7728,18 @@
   "29a18fcd5f9d57b0": [["serverLabel"], " uppdaterad"],
   "4b827101f8a6eebf": ["Skrivbordsappen startades om med ", ["version"], "."],
   "a3bb3a0a88263cca": ["Återansluten med t3@", ["version"], "."],
-  "90d7f42565532a9d": "Urklipps-API:t är inte tillgängligt vid kopiering av uppdateringskommandot.",
-  "a44c52a5872e5f6a": "Kunde inte kopiera uppdateringskommandot till urklipp.",
-  "d301890d58e8e79d": "Urklipps-API:t är inte tillgängligt vid kopiering av omstartskommandot.",
-  "2bf4d5fc40e2f0fa": "Kunde inte kopiera omstartskommandot till urklipp.",
   "5212684812814585": [
     "Uppdatera T3 Code-skrivbordsapparna på ",
     ["servers"],
     "? De stängs och startas om på de datorerna."
   ],
   "4b615738deb70c94": "Uppdatera alla",
-  "fcd997c4fbc229c5": "Uppdateringskommandot kopierades",
-  "8b21f11b7c0996f8": "Omstartskommandot kopierades",
-  "9aebed060b7e8b35": [
-    "Kör `",
-    ["command"],
-    "` på ",
-    ["serverLabel"],
-    " och starta sedan om t3 med dina vanliga alternativ."
-  ],
-  "966bdcf0e0beaf09": [
-    "Stoppa t3 på ",
-    ["serverLabel"],
-    " och starta sedan om med `",
-    ["command"],
-    "` med samma underkommando och alternativ. Det här uppdaterar inte ett installerat t3-kommando."
-  ],
-  "bb3c0629dd10fa7b": "Kunde inte kopiera uppdateringskommandot",
   "1b9a7ec8537ef018": [
     "Uppdatera T3 Code-skrivbordsappen som kör ",
     ["serverLabel"],
     "? Den stängs och startas om på den datorn."
   ],
   "791034d8f578b489": "Kopiera uppdateringskommando",
-  "e57d9acafee56822": "Kopiera omstartskommando",
   "bbcecf4812943489": "Uppdatera",
   "0f653542ff9c0cae": [["action"], " för ", ["serverLabel"]],
   "f8725d62bc72896d": "Byt spår under Om → Uppdateringsspår",
@@ -21534,7 +21512,6 @@
     " har dem."
   ],
   "95e8a42009e3e264": "Den här appen kan inte byta: dess server är inte ansluten, så dess databas kan inte kontrolleras.",
-  "87bfe43f232120be": ["kör `", ["command"], "` där"],
   "57b3e781016d3dff": "kör en förhandsversion",
   "c046472a4d7893f5": "byt uppdateringsspår på den datorn",
   "a939bb5278f574b8": "byt Mac-appen på den Macen",
@@ -23061,5 +23038,6 @@
   "ecb52f0adaf37909": "GedCode samlar inte in användningsdata.",
   "797e1de9bb2deae5": "Se dina agenter och importera projekt.",
   "055ed9c0f9770e0a": "Så hanterar vi dina uppgifter. GedCode samlar inte in användningsdata.",
-  "c4683ae1c522240f": "GedCode start"
+  "c4683ae1c522240f": "GedCode start",
+  "86468251595406a4": ["Uppdatera GedCode på ", ["serverLabel"]]
 }

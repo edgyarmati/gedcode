@@ -139,8 +139,15 @@ contribution process — are disabled in repository settings, and our gate is a 
 `.github/workflows/ged-ci.yml`. Keep it that way; a `runs-on:` edit is 37 conflicts a sync. Upstream's
 release workflows (`Release`, `Release desktop build`, `Publish AUR package`) are disabled for the
 same reason: they publish the npm `t3` and `@t3code/*` packages, which are not ours to publish. Our
-release path is `.github/workflows/ged-release.yml`: the macOS arm64 build on GitHub Releases, with
-a signed Sparkle feed — see [docs/ged/sparkle-updates.md](../docs/ged/sparkle-updates.md).
+release path is `.github/workflows/ged-release.yml`, which publishes the macOS arm64 build and signed
+Sparkle feed, plus signed Linux CLI archives for stable releases. See
+[Sparkle updates](../docs/ged/sparkle-updates.md) and [Linux installation](../docs/ged/user/install.md#install-a-linux-server).
+
+Linux updates touch the archive builder and smoke test, the server CLI, and the boot service's
+runtime and launcher paths. They verify the release manifest and track the installed `gedcode` shim.
+The desktop SSH entry point prevents the upstream runtime bootstrap. The web version-skew helper,
+update actions, and fleet updater use GedCode's release target and instructions. See the
+[Linux signing decision](./DECISIONS.md#2026-12-10--stable-linux-archives-have-their-own-signing-key).
 
 ## Code conventions
 

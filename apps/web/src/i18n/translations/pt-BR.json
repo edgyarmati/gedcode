@@ -7790,40 +7790,18 @@
   "29a18fcd5f9d57b0": [["serverLabel"], " atualizado"],
   "4b827101f8a6eebf": ["App para desktop reaberto na versão ", ["version"], "."],
   "a3bb3a0a88263cca": ["Reconectado em t3@", ["version"], "."],
-  "90d7f42565532a9d": "A API da área de transferência não está disponível ao copiar o comando de atualização.",
-  "a44c52a5872e5f6a": "Falha ao copiar o comando de atualização para a área de transferência.",
-  "d301890d58e8e79d": "A API da área de transferência não está disponível ao copiar o comando de reinicialização.",
-  "2bf4d5fc40e2f0fa": "Falha ao copiar o comando de reinicialização para a área de transferência.",
   "5212684812814585": [
     "Atualizar os apps para desktop do T3 Code em ",
     ["servers"],
     "? Eles serão fechados e reabertos nessas máquinas."
   ],
   "4b615738deb70c94": "Atualizar tudo",
-  "fcd997c4fbc229c5": "Comando de atualização copiado",
-  "8b21f11b7c0996f8": "Comando de reinício copiado",
-  "9aebed060b7e8b35": [
-    "Execute `",
-    ["command"],
-    "` em ",
-    ["serverLabel"],
-    " e reinicie o t3 com as opções de sempre."
-  ],
-  "966bdcf0e0beaf09": [
-    "Pare o t3 em ",
-    ["serverLabel"],
-    " e reinicie com `",
-    ["command"],
-    "` usando o mesmo subcomando e as mesmas opções. Isso não atualiza um comando t3 instalado."
-  ],
-  "bb3c0629dd10fa7b": "Não foi possível copiar o comando de atualização",
   "1b9a7ec8537ef018": [
     "Atualizar o app para desktop do T3 Code que executa ",
     ["serverLabel"],
     "? Ele será fechado e reaberto nessa máquina."
   ],
   "791034d8f578b489": "Copiar comando de atualização",
-  "e57d9acafee56822": "Copiar comando de reinício",
   "bbcecf4812943489": "Atualizar",
   "0f653542ff9c0cae": [["action"], " para ", ["serverLabel"]],
   "f8725d62bc72896d": "Troque de canal em Sobre → Canal de atualização",
@@ -21672,7 +21650,6 @@
     " as tenha."
   ],
   "95e8a42009e3e264": "Este app não pode mudar: o servidor dele não está conectado, então o banco de dados não pode ser verificado.",
-  "87bfe43f232120be": ["execute `", ["command"], "` lá"],
   "57b3e781016d3dff": "roda uma build de pré-visualização",
   "c046472a4d7893f5": "mude o canal de atualização nessa máquina",
   "a939bb5278f574b8": "mude o app para Mac naquele Mac",
@@ -23229,5 +23206,6 @@
   "ecb52f0adaf37909": "O GedCode não coleta dados de uso.",
   "797e1de9bb2deae5": "Veja seus agentes e importe projetos.",
   "055ed9c0f9770e0a": "Como tratamos seus dados. O GedCode não coleta dados de uso.",
-  "c4683ae1c522240f": "Início do GedCode"
+  "c4683ae1c522240f": "Início do GedCode",
+  "86468251595406a4": ["Atualizar o GedCode em ", ["serverLabel"]]
 }
