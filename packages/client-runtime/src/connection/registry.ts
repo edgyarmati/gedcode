@@ -71,7 +71,9 @@ function unsupportedState(
     ...(entry.unsupportedReason === undefined
       ? {}
       : { unsupportedReason: entry.unsupportedReason }),
-    ...(entry.serverUpdateRequired === true ? { serverUpdateRequired: true } : {}),
+    ...(entry.serverUpdateRequired === undefined
+      ? {}
+      : { serverUpdateRequired: entry.serverUpdateRequired }),
   };
 }
 
@@ -1344,7 +1346,9 @@ export const make = Effect.gen(function* () {
             : {
                 ...rest,
                 unsupportedReason: error.message,
-                ...(error.serverUpdateRequired === true ? { serverUpdateRequired: true } : {}),
+                ...(error.serverUpdateRequired === undefined
+                  ? {}
+                  : { serverUpdateRequired: error.serverUpdateRequired }),
               };
         const lease = (yield* SubscriptionRef.get(serviceScopes)).get(environmentId);
         if (lease !== undefined) {

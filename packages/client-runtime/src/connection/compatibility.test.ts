@@ -47,7 +47,7 @@ describe("orchestration protocol compatibility", () => {
     expect(error).not.toHaveProperty("serverUpdateRequired");
   });
 
-  it("offers a remote update only for an older host that can update itself", () => {
+  it("distinguishes manual and automatic updates for an older host", () => {
     const older = descriptor(ORCHESTRATION_PROTOCOL_VERSION - 1);
     const withCapabilities = (capabilities: ExecutionEnvironmentDescriptor["capabilities"]) =>
       orchestrationProtocolCompatibilityError({ ...older, capabilities });
@@ -55,12 +55,12 @@ describe("orchestration protocol compatibility", () => {
     expect(
       withCapabilities({ repositoryIdentity: true, serverSelfUpdate: "boot-service" }),
     ).toMatchObject({ serverUpdateRequired: true });
-    expect(withCapabilities({ repositoryIdentity: true })).not.toHaveProperty(
-      "serverUpdateRequired",
-    );
+    expect(orchestrationProtocolCompatibilityError(descriptor())).toMatchObject({
+      serverUpdateRequired: "manual",
+    });
     expect(
       withCapabilities({ repositoryIdentity: true, serverSelfUpdate: "desktop-managed" }),
-    ).not.toHaveProperty("serverUpdateRequired");
+    ).toMatchObject({ serverUpdateRequired: "manual" });
     expect(
       withCapabilities({
         repositoryIdentity: true,

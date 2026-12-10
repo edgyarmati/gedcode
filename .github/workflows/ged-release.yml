@@ -387,11 +387,74 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if ! gh release view sparkle-feed >/dev/null 2>&1; then
+          track=latest
+          if [[ "$PRERELEASE" == "true" ]]; then track=nightly; fi
+          asset="appcast-$track.xml"
+          appcast="sparkle-feed/$asset"
+          test -s "$appcast"
+
+          feed_tag="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/sparkle-feed" --jq '.[] | select(.ref == "refs/tags/sparkle-feed") | .ref')"
+          published_appcast=""
+          if [[ -n "$feed_tag" ]]; then
+            names="$(gh release view sparkle-feed --json assets --jq '.assets[].name')"
+            if grep -Fxq -- "$asset" <<< "$names"; then
+              published="$(mktemp -d)"
+              trap 'rm -rf "$published"' EXIT
+              gh release download sparkle-feed --pattern "$asset" --dir "$published"
+              published_appcast="$published/$asset"
+            fi
+          fi
+
+          newer_version="$(python3 - "$appcast" "$published_appcast" "$VERSION" "$track" "$GITHUB_REPOSITORY" <<'PY'
+          import re
+          import sys
+          from xml.etree import ElementTree
+
+          candidate_path, published_path, expected_version, track, repository = sys.argv[1:]
+          sparkle = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+          pattern = r"([0-9]+)\.([0-9]+)\.([0-9]+)"
+          if track == "nightly":
+              pattern += r"-nightly\.([0-9]{8})\.([0-9]+)"
+
+          def read_appcast(path):
+              root = ElementTree.parse(path).getroot()
+              items = root.findall("./channel/item")
+              if root.tag != "rss" or len(items) != 1:
+                  raise ValueError(f"{path} must have one RSS item")
+              item = items[0]
+              field = item.findall(sparkle + "shortVersionString")
+              version = (field[0].text or "").strip() if len(field) == 1 else ""
+              match = re.fullmatch(pattern, version)
+              if match is None:
+                  raise ValueError(f"{path} has no valid {track} version")
+              enclosures = item.findall("enclosure")
+              url = enclosures[0].get("url", "") if len(enclosures) == 1 else ""
+              prefix = f"https://github.com/{repository}/releases/download/v{version}/"
+              if not url.startswith(prefix) or not url.endswith(".zip"):
+                  raise ValueError(f"{path} enclosure does not match release {version}")
+              return version, tuple(map(int, match.groups()))
+
+          try:
+              candidate_version, candidate_order = read_appcast(candidate_path)
+              if candidate_version != expected_version:
+                  raise ValueError(f"Payload advertises {candidate_version}, expected {expected_version}")
+              if published_path:
+                  published_version, published_order = read_appcast(published_path)
+                  if published_order > candidate_order:
+                      print(published_version)
+          except (OSError, ValueError, ElementTree.ParseError) as error:
+              sys.exit(f"Could not validate Sparkle appcast: {error}")
+          PY
+          )"
+          if [[ -n "$newer_version" ]]; then
+            echo "::notice::Keeping the $track Sparkle feed at $newer_version. Release $VERSION is older."
+            exit 0
+          fi
+          if [[ -z "$feed_tag" ]]; then
             gh release create sparkle-feed \
               --title "GedCode Sparkle update feeds" \
               --notes "Machine-managed signed update feeds for GedCode macOS releases." \
               --prerelease \
               --latest=false
           fi
-          gh release upload sparkle-feed sparkle-feed/*.xml --clobber
+          gh release upload sparkle-feed "$appcast" --clobber

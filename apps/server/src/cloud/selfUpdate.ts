@@ -38,6 +38,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import {
   ensurePinnedRuntimeInstalled,
   isUnpublishedRelease,
+  missingSignedLinuxReleaseMessage,
   pinnedRuntimePaths,
   prunePinnedRuntimes,
 } from "./pinnedRuntime.ts";
@@ -248,11 +249,19 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
           if (error._tag === "PinnedRuntimePreflightBlockedError") {
             return failWith(error.reason, error);
           }
-          if (mirror !== undefined && isUnpublishedRelease(error)) {
-            return failWith(
-              `${mirror.organization}'s update mirror has no t3@${targetVersion} for this machine.`,
-              error,
-            );
+          if (isUnpublishedRelease(error)) {
+            if (platform === "linux") {
+              return failWith(
+                missingSignedLinuxReleaseMessage(targetVersion, mirror?.organization),
+                error,
+              );
+            }
+            if (mirror !== undefined) {
+              return failWith(
+                `${mirror.organization}'s update mirror has no t3@${targetVersion} for this machine.`,
+                error,
+              );
+            }
           }
           const downloadFailure = [
             error.httpStatus === undefined ? undefined : `HTTP ${error.httpStatus}`,

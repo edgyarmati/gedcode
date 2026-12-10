@@ -1,4 +1,4 @@
-import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
+import { DESKTOP_UPDATE_RESTART_MARKER_FILE, type ManagedPolicyDocument } from "@t3tools/contracts";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -12,13 +12,14 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import { CliError } from "effect/cli";
-import { HttpClient } from "effect/http";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { vi } from "vite-plus/test";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { serviceLauncherLockPath } from "../serviceLauncher.ts";
 import { LINUX_RUNTIME_SIGNATURE_MARKER } from "../ged/linuxReleaseSignature.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as BootService from "./bootService.ts";
 import { pinnedRuntimePaths } from "./pinnedRuntime.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
@@ -120,6 +121,8 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   const timeouts = new Map<string, unknown>();
   const control: {
     failCommand: string | undefined;
+    policy?: ManagedPolicyDocument;
+    releaseHttpClient?: HttpClient.HttpClient;
     interruptCommand?: string;
     stateAfterStop?: string;
     /** `undefined` makes `loginctl show-user` fail, as when logind does not know the user. */
@@ -313,9 +316,11 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
           Layer.succeed(HostProcess.Platform, platform),
           Layer.succeed(HostProcess.UserId, underSudo ? 0 : 501),
           Layer.succeed(HostProcess.ExecutablePath, hostExecPath),
+          ManagedPolicy.layerTest(control.policy),
           Layer.succeed(
             HttpClient.HttpClient,
-            HttpClient.make(() => Effect.die("no release download expected")),
+            control.releaseHttpClient ??
+              HttpClient.make(() => Effect.die("no release download expected")),
           ),
           ConfigProvider.layer(
             ConfigProvider.fromEnv({
@@ -366,6 +371,33 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
 });
 
 it.layer(NodeServices.layer)("boot service install", (it) => {
+  it.effect("requires the managed mirror to list a cached signed Linux release", () =>
+    Effect.gen(function* () {
+      const { control, makeService, fs, statePath, commands } = yield* makeHarness();
+      const urls: string[] = [];
+      control.policy = {
+        schemaVersion: 1,
+        organization: "Example Corp",
+        limits: { updates: { mode: "auto", feedUrl: "https://updates.example.com/gedcode" } },
+      };
+      control.releaseHttpClient = HttpClient.make((request) =>
+        Effect.sync(() => {
+          urls.push(request.url);
+          return HttpClientResponse.fromWeb(request, new Response(null, { status: 404 }));
+        }),
+      );
+      const service = yield* makeService();
+      const error = yield* service.install().pipe(Effect.flip);
+
+      expect(urls).toEqual(["https://updates.example.com/gedcode/v1.2.3/SHA256SUMS"]);
+      expect(error[CliError.userMessage]).toMatch(
+        /Example Corp's update mirror has no signed Linux CLI archive.*Ask your administrator/,
+      );
+      expect(yield* fs.exists(statePath)).toBe(false);
+      expect(commands.some((command) => command.includes("--version"))).toBe(false);
+    }),
+  );
+
   it.effect(
     "fails before installing files or validating a runtime when lingering needs an administrator",
     () =>

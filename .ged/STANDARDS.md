@@ -146,8 +146,9 @@ Sparkle feed, plus signed Linux CLI archives for stable releases. See
 Linux updates touch the archive builder and smoke test, the server CLI, and the boot service's
 runtime and launcher paths. They verify the release manifest and track the installed `gedcode` shim.
 The desktop SSH entry point prevents the upstream runtime bootstrap. The web version-skew helper,
-update actions, and fleet updater use GedCode's release target and instructions. See the
-[Linux signing decision](./DECISIONS.md#2026-12-10--stable-linux-archives-have-their-own-signing-key).
+update actions, and fleet updater use GedCode's release target and instructions. The connection
+catalog preserves host-side update guidance when an older server cannot negotiate the wire protocol.
+See the [Linux signing decision](./DECISIONS.md#2026-12-10--stable-linux-archives-have-their-own-signing-key).
 
 ## Code conventions
 

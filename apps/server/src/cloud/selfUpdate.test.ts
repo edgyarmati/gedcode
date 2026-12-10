@@ -231,29 +231,41 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       }),
   );
 
-  it.effect("refuses an unavailable release before preflight or restart", () =>
-    Effect.gen(function* () {
-      const urls: string[] = [];
-      const { selfUpdate, order, baseDir } = yield* makeHarness({
-        httpClient: HttpClient.make((request) =>
-          Effect.sync(() => {
+  it.effect.each(["SHA256SUMS", "SHA256SUMS.sig"])(
+    "gives host update guidance when %s is unavailable",
+    (asset) =>
+      Effect.gen(function* () {
+        const urls: string[] = [];
+        const availableAssets = releaseHttpClient([], []);
+        const { selfUpdate, order, baseDir } = yield* makeHarness({
+          httpClient: HttpClient.make((request) => {
             urls.push(request.url);
-            return HttpClientResponse.fromWeb(request, new Response(null, { status: 404 }));
+            return request.url.endsWith(`/${asset}`)
+              ? Effect.succeed(
+                  HttpClientResponse.fromWeb(request, new Response(null, { status: 404 })),
+                )
+              : availableAssets.execute(request);
           }),
-        ),
-      });
-      expect(yield* selfUpdate.update(gedUpdate).pipe(Effect.result)).toMatchObject({
-        _tag: "Failure",
-        failure: { reason: expect.stringContaining("HTTP 404") },
-      });
-      expect(urls).toEqual([
-        "https://github.com/edgyarmati/gedcode/releases/download/v1.1.0/SHA256SUMS",
-      ]);
-      expect(order).toEqual([]);
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      expect(yield* fs.exists(path.join(baseDir, "runtime", "versions", "1.1.0"))).toBe(false);
-    }),
+        });
+        expect(yield* selfUpdate.update(gedUpdate).pipe(Effect.result)).toMatchObject({
+          _tag: "Failure",
+          failure: {
+            reason: expect.stringContaining(
+              "Choose a stable release with an archive and signed checksums",
+            ),
+          },
+        });
+        expect(urls).toEqual([
+          "https://github.com/edgyarmati/gedcode/releases/download/v1.1.0/SHA256SUMS",
+          ...(asset === "SHA256SUMS.sig"
+            ? ["https://github.com/edgyarmati/gedcode/releases/download/v1.1.0/SHA256SUMS.sig"]
+            : []),
+        ]);
+        expect(order).toEqual([]);
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        expect(yield* fs.exists(path.join(baseDir, "runtime", "versions", "1.1.0"))).toBe(false);
+      }),
   );
 
   it.effect.each([{ asset: "checksums", status: 504 }])(
@@ -366,7 +378,9 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       expect(
         (yield* selfUpdate.update({ ...gedUpdate, targetVersion: "1.2.0" }).pipe(Effect.flip))
           .reason,
-      ).toBe("Example Corp's update mirror has no t3@1.2.0 for this machine.");
+      ).toContain(
+        "Example Corp's update mirror has no signed Linux CLI archive for GedCode 1.2.0.",
+      );
       expect((yield* selfUpdate.update(gedUpdate)).updateId).toBe("launcher-id");
       // The release comes from the policy's mirror, not GitHub.
       expect(urls.length).toBeGreaterThan(0);

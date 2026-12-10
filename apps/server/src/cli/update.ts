@@ -39,6 +39,7 @@ import {
   generatedWindowsShimTarget,
   launcherOwnsVersionsDir,
   isUnpublishedRelease,
+  missingSignedLinuxReleaseMessage,
   pinnedRuntimePaths,
   PinnedRuntimeInstallError,
   PinnedRuntimePreflightBlockedError,
@@ -687,17 +688,17 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
         ),
     ),
     Effect.catchIf(isUnpublishedRelease, () => {
+      if (platform === "linux") {
+        return Effect.fail(
+          new CliUpdateError({
+            reason: missingSignedLinuxReleaseMessage(targetVersion, mirror?.organization),
+          }),
+        );
+      }
       if (mirror !== undefined) {
         return Effect.fail(
           new CliUpdateError({
             reason: `${mirror.organization}'s update mirror has no t3@${targetVersion} for this machine.`,
-          }),
-        );
-      }
-      if (platform === "linux") {
-        return Effect.fail(
-          new CliUpdateError({
-            reason: `GedCode ${targetVersion} has no signed Linux CLI archive for this machine. Choose a stable release with an archive and signed checksums from ${CLI_RELEASES_PAGE_URL}.`,
           }),
         );
       }

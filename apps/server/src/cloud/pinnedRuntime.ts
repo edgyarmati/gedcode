@@ -16,6 +16,7 @@ import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } fr
 
 import {
   CLI_RELEASE_CHECKSUMS_FILE,
+  CLI_RELEASES_PAGE_URL,
   cliArchiveFileName,
   cliArchivePlatformKey,
   cliArchiveTarCommand,
@@ -542,6 +543,11 @@ export const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInst
       error.step === "downloading the GedCode release signature") &&
       HttpClientError.isHttpClientError(error.cause) &&
       error.cause.response?.status === 404));
+
+export const missingSignedLinuxReleaseMessage = (version: string, organization?: string) =>
+  organization === undefined
+    ? `GedCode ${version} has no signed Linux CLI archive for this machine. Choose a stable release with an archive and signed checksums from ${CLI_RELEASES_PAGE_URL}.`
+    : `${organization}'s update mirror has no signed Linux CLI archive for GedCode ${version}. Ask your administrator for a stable GedCode release with signed Linux archives.`;
 
 const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(function* (
   input: PinnedRuntimeInstallInput,

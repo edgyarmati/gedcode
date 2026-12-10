@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import {
   BearerConnectionTarget,
+  type ConnectionBlockedError,
   PrimaryConnectionTarget,
   RelayConnectionTarget,
   SshConnectionTarget,
@@ -60,7 +61,7 @@ export interface ConnectionCatalogEntry {
   readonly enabled: boolean;
   readonly pinned?: boolean;
   readonly unsupportedReason?: string;
-  readonly serverUpdateRequired?: boolean;
+  readonly serverUpdateRequired?: NonNullable<ConnectionBlockedError["serverUpdateRequired"]>;
 }
 
 export class BearerConnectionCredential extends Schema.TaggedClass<BearerConnectionCredential>()(

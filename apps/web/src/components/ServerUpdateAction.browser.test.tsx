@@ -1,6 +1,11 @@
 import { RegistryContext } from "@effect/atom-react";
-import { AuthSessionState, type EnvironmentId } from "@t3tools/contracts";
+import {
+  BearerConnectionProfile,
+  BearerConnectionTarget,
+} from "@t3tools/client-runtime/connection";
+import { AuthSessionState, EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import type { ReactNode } from "react";
@@ -52,6 +57,7 @@ import {
   ServerUpdatesAction,
   type ServerUpdateTarget,
 } from "./ServerUpdateAction";
+import { SavedBackendListRow } from "./settings/SavedEnvironmentRows";
 
 const decodeSessionState = Schema.decodeUnknownSync(AuthSessionState);
 
@@ -132,6 +138,52 @@ describe("ServerUpdateAction", () => {
       .element(screen.getByRole("link", { name: "Update GedCode on Test server" }))
       .toHaveAttribute("href", expect.stringContaining("edgyarmati/gedcode/blob/main/docs/ged/"));
     expect(screen.container.querySelector("button")).toBeNull();
+  });
+
+  it("shows the manual update guide for a saved host blocked before config loads", async () => {
+    using _state = setup();
+    const identity = {
+      environmentId: EnvironmentId.make("homelab"),
+      connectionId: "homelab-direct",
+      label: "Homelab",
+    };
+    const httpBaseUrl = "https://homelab.example.test";
+    const connectionError = "This client requires a newer server.";
+    await using screen = await renderUpdate(
+      <SavedBackendListRow
+        environment={{
+          environmentId: identity.environmentId,
+          label: identity.label,
+          displayUrl: httpBaseUrl,
+          relayManaged: false,
+          pinned: false,
+          entry: {
+            target: new BearerConnectionTarget(identity),
+            profile: Option.some(
+              new BearerConnectionProfile({
+                ...identity,
+                httpBaseUrl,
+                wsBaseUrl: "wss://homelab.example.test/ws",
+              }),
+            ),
+            enabled: true,
+            unsupportedReason: connectionError,
+            serverUpdateRequired: "manual",
+          },
+          connection: { phase: "unsupported", error: connectionError, traceId: null },
+          serverConfig: null,
+          refusedRouteIds: [],
+        }}
+        removingEnvironmentId={null}
+        onSetEnabled={vi.fn()}
+        onSetPinned={vi.fn()}
+        onRemove={vi.fn()}
+        onAddRoute={vi.fn()}
+      />,
+    );
+    await expect
+      .element(screen.getByRole("link", { name: "Update GedCode on Homelab server" }))
+      .toHaveAttribute("href", expect.stringContaining("edgyarmati/gedcode/blob/main/docs/ged/"));
   });
 
   it.each([
