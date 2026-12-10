@@ -659,3 +659,9 @@ label cleared the context budget workflow.
 Ged setup copy now uses the web translation pipeline, including the palette search label and
 the setup toast. Catalog checks cover the installed web and desktop apps. Knip retains the export
 audit with file-scoped exceptions for exports used only by the two excluded native apps.
+
+## 2026-12-10 — GedCode 0.8.0 release preparation
+
+Prepared the 0.8.0 notes for the December upstream integration and the remote update guard. The
+same notes go to GitHub Releases and the signed Sparkle feed. They direct people using the T3 Code
+iPhone app to install GedCode updates on the host.
