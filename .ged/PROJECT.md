@@ -6,7 +6,7 @@ a structured development discipline where work is planned, implemented, and inde
 with durable project memory under `.ged/` and structural guards that enforce the discipline from
 outside the model's control.
 
-Status: **active fork; GedCode 0.7.0 is the latest published release.**
+Status: **active fork; GedCode 0.8.1 is the latest published release.**
 
 ## Base
 

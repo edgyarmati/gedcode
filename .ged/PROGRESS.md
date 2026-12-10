@@ -671,3 +671,7 @@ second attempt reached the desktop build and failed because the default Xcode 16
 SDK required by the Apple Speech helper. The workflow now selects the installed Xcode 26.3. The
 0.8.0 tag stays on the failed build. The 0.8.1 notes include the Grok Build upgrade guidance and
 the on-device dictation option.
+
+Ged CI passed on `445c1a6aa2`, and Ged Release run `48445521542` published the 0.8.1 Apple Silicon
+DMG and ZIP. Sparkle verified the archive and feed signatures, and the stable appcast points at
+the published ZIP. The GitHub release includes the tagged notes and the changelog since 0.7.0.
