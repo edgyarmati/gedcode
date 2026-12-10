@@ -393,28 +393,34 @@ jobs:
           appcast="sparkle-feed/$asset"
           test -s "$appcast"
 
+          published="$(mktemp -d)"
+          trap 'rm -rf "$published"' EXIT
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq --slurp . > "$published/releases.json"
           feed_tag="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/sparkle-feed" --jq '.[] | select(.ref == "refs/tags/sparkle-feed") | .ref')"
           published_appcast=""
           if [[ -n "$feed_tag" ]]; then
             names="$(gh release view sparkle-feed --json assets --jq '.assets[].name')"
             if grep -Fxq -- "$asset" <<< "$names"; then
-              published="$(mktemp -d)"
-              trap 'rm -rf "$published"' EXIT
               gh release download sparkle-feed --pattern "$asset" --dir "$published"
               published_appcast="$published/$asset"
             fi
           fi
 
-          newer_version="$(python3 - "$appcast" "$published_appcast" "$VERSION" "$track" "$GITHUB_REPOSITORY" <<'PY'
+          skip_reason="$(python3 - "$appcast" "$published_appcast" "$published/releases.json" "$VERSION" "$track" "$GITHUB_REPOSITORY" <<'PY'
+          import json
           import re
           import sys
+          from datetime import datetime
           from xml.etree import ElementTree
 
-          candidate_path, published_path, expected_version, track, repository = sys.argv[1:]
+          candidate_path, published_path, releases_path, expected_version, track, repository = sys.argv[1:]
           sparkle = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
           pattern = r"([0-9]+)\.([0-9]+)\.([0-9]+)"
           if track == "nightly":
               pattern += r"-nightly\.([0-9]{8})\.([0-9]+)"
+
+          def archive_name(version):
+              return f"GedCode-{version}-arm64.zip"
 
           def read_appcast(path):
               root = ElementTree.parse(path).getroot()
@@ -429,25 +435,64 @@ jobs:
                   raise ValueError(f"{path} has no valid {track} version")
               enclosures = item.findall("enclosure")
               url = enclosures[0].get("url", "") if len(enclosures) == 1 else ""
-              prefix = f"https://github.com/{repository}/releases/download/v{version}/"
-              if not url.startswith(prefix) or not url.endswith(".zip"):
+              expected_url = f"https://github.com/{repository}/releases/download/v{version}/{archive_name(version)}"
+              if url != expected_url:
                   raise ValueError(f"{path} enclosure does not match release {version}")
-              return version, tuple(map(int, match.groups()))
+              return tuple(map(int, match.groups())), version
+
+          def published_versions():
+              with open(releases_path, encoding="utf-8") as releases:
+                  pages = json.load(releases)
+              if not isinstance(pages, list) or not pages or not all(isinstance(page, list) for page in pages):
+                  raise ValueError("Invalid GitHub release pages")
+              for page in pages:
+                  for release in page:
+                      tag = release["tag_name"]
+                      match = re.fullmatch("v" + pattern, tag)
+                      if match is None:
+                          continue
+                      draft, prerelease = release["draft"], release["prerelease"]
+                      if type(draft) is not bool or type(prerelease) is not bool:
+                          raise ValueError(f"Invalid publication flags for {tag}")
+                      if draft or prerelease != (track == "nightly"):
+                          continue
+                      if datetime.fromisoformat(release["published_at"]).tzinfo is None:
+                          raise ValueError(f"Invalid publication date for {tag}")
+                      if not isinstance(release["assets"], list):
+                          raise ValueError(f"Invalid asset list for {tag}")
+                      version = tag[1:]
+                      for archive in release["assets"]:
+                          if not isinstance(archive["name"], str):
+                              raise ValueError(f"Invalid asset name for {tag}")
+                          if archive["name"] != archive_name(version):
+                              continue
+                          if not isinstance(archive["state"], str) or type(archive["size"]) is not int:
+                              raise ValueError(f"Invalid macOS archive metadata for {tag}")
+                          if archive["state"] == "uploaded" and archive["size"] > 0:
+                              yield tuple(map(int, match.groups())), version
 
           try:
-              candidate_version, candidate_order = read_appcast(candidate_path)
+              candidate_order, candidate_version = read_appcast(candidate_path)
               if candidate_version != expected_version:
                   raise ValueError(f"Payload advertises {candidate_version}, expected {expected_version}")
+              eligible = list(published_versions())
+              if (candidate_order, candidate_version) not in eligible:
+                  raise ValueError(f"Release {candidate_version} has no published GedCode macOS archive")
+              floor = max(eligible)
+              published = None
               if published_path:
-                  published_version, published_order = read_appcast(published_path)
-                  if published_order > candidate_order:
-                      print(published_version)
-          except (OSError, ValueError, ElementTree.ParseError) as error:
+                  published = read_appcast(published_path)
+                  floor = max(floor, published)
+              if floor[0] > candidate_order:
+                  print(f"Release {candidate_version} is older than {floor[1]} on the {track} track. Skipping its Sparkle feed upload.")
+              elif published is not None and published[0] == candidate_order:
+                  print(f"The {track} Sparkle feed is already at {published[1]}.")
+          except (KeyError, OSError, TypeError, ValueError, ElementTree.ParseError) as error:
               sys.exit(f"Could not validate Sparkle appcast: {error}")
           PY
           )"
-          if [[ -n "$newer_version" ]]; then
-            echo "::notice::Keeping the $track Sparkle feed at $newer_version. Release $VERSION is older."
+          if [[ -n "$skip_reason" ]]; then
+            echo "::notice::$skip_reason"
             exit 0
           fi
           if [[ -z "$feed_tag" ]]; then
@@ -457,4 +502,11 @@ jobs:
               --prerelease \
               --latest=false
           fi
-          gh release upload sparkle-feed "$appcast" --clobber
+          if [[ -n "$published_appcast" ]]; then
+            if ! gh release upload sparkle-feed "$appcast" --clobber; then
+              gh release upload sparkle-feed "$published_appcast" || echo "::warning::Could not restore the previous $track Sparkle feed."
+              exit 1
+            fi
+          else
+            gh release upload sparkle-feed "$appcast"
+          fi
