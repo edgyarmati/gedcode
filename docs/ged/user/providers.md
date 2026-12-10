@@ -8,8 +8,7 @@ the agents, even when you connect from another device.
 | ----------- | ------------------------------------------------------------------------------------------------- |
 | Codex       | Install [Codex CLI](https://developers.openai.com/codex/cli), then run `codex login`.             |
 | Claude      | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.      |
-| Cursor      | Choose **Sign in** under Cursor in provider settings, or set `CURSOR_API_KEY` for the server.     |
-| Grok Build  | Install [Grok Build CLI](https://x.ai/cli), then run `grok login`.                                |
+| Grok Build  | Sign in under **Settings → Providers → Grok Build** with a paid plan.                             |
 | OpenCode    | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                          |
 | Antigravity | Install its runtime and sign in with Google from provider settings.                               |
 | Pi          | Install [Pi](https://pi.dev) (Node.js 22.19 or newer), then run `pi` and `/login`.                |
@@ -71,19 +70,16 @@ Existing threads can only switch between instances with the same config director
   `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` (sensitive) and an empty `ANTHROPIC_API_KEY` in its
   environment variables. For models outside the built-in list, use **Add custom model**.
 
-## Cursor
-
-Choose **Sign in** under Cursor in **Settings → Providers** and finish in your browser, or provide
-`CURSOR_API_KEY` in the server's environment (it overrides browser sign-in). Each instance keeps its own
-login, separate from your Cursor editor and CLI. **Change account** and **Sign out** stop that
-instance's running threads and keep their history. Cursor runs agents locally in the selected project;
-Cursor cloud agents are not supported.
-
 ## Grok Build
 
-Install the CLI and run `grok login` on the environment's machine. Grok offers no **Auto-accept edits**
-mode (see [permission modes](./permission-modes.md)). If it cannot sign in remotely, use
-`grok login --device-auth` on the server.
+Choose **Sign in** under **Settings → Providers → Grok Build** and finish in your browser, or set
+`CURSOR_API_KEY` from a paid Grok Build account in the provider's environment. The key overrides
+browser sign-in. Each instance has its own login, and signing out or changing accounts stops that
+instance's running threads and keeps their history. Grok Build runs locally in the selected project
+through the bundled Cursor SDK. Existing Cursor SDK threads keep their settings and sign-in.
+
+Conversations from the retired Grok Build ACP integration remain readable. Choose Grok Build or another
+provider to carry their context into a new session.
 
 ## OpenCode
 

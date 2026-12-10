@@ -102,12 +102,16 @@ jobs:
       # GITHUB_REPOSITORY gives the app its update configuration; without it
       # the build ships with updates switched off.
       - name: Build desktop artifact
-        run: >-
-          vp run dist:desktop:artifact
-          --platform mac --target dmg --arch arm64
-          --build-version "${{ steps.version.outputs.version }}"
-          --output-dir release-assets
-          --verbose
+        env:
+          # The Apple Speech helper needs the macOS 26 SDK.
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+        run: |
+          xcodebuild -version
+          vp run dist:desktop:artifact \
+            --platform mac --target dmg --arch arm64 \
+            --build-version "${{ steps.version.outputs.version }}" \
+            --output-dir release-assets \
+            --verbose
 
       - name: Verify the app can update itself
         run: |

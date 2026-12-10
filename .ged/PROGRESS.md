@@ -665,3 +665,9 @@ audit with file-scoped exceptions for exports used only by the two excluded nati
 Prepared the 0.8.0 notes for the December upstream integration and the remote update guard. The
 same notes go to GitHub Releases and the signed Sparkle feed. They direct people using the T3 Code
 iPhone app to install GedCode updates on the host.
+
+Ged Release run `48440102713` could not start its first attempt due to macOS runner capacity. The
+second attempt reached the desktop build and failed because the default Xcode 16.4 lacks the macOS 26
+SDK required by the Apple Speech helper. The workflow now selects the installed Xcode 26.3. The
+0.8.0 tag stays on the failed build. The 0.8.1 notes include the Grok Build upgrade guidance and
+the on-device dictation option.
