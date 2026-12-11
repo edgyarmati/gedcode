@@ -675,3 +675,9 @@ the on-device dictation option.
 Ged CI passed on `445c1a6aa2`, and Ged Release run `48445521542` published the 0.8.1 Apple Silicon
 DMG and ZIP. Sparkle verified the archive and feed signatures, and the stable appcast points at
 the published ZIP. The GitHub release includes the tagged notes and the changelog since 0.7.0.
+
+## 2026-12-11 — Serialize Git pulls in the same checkout
+
+Backported [T3 Code #52950](https://github.com/pingdotgg/t3code/pull/52950) for GedCode 0.8.2.
+Manual Pull and both automatic pull paths use the existing checkout lease. Automatic pull
+rechecks eligibility after waiting so a checkout that changed in the meantime can be skipped.

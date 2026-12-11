@@ -840,3 +840,11 @@ host. Pairing permissions still govern who may update. Boot-service updates conf
 release feed lists the archive when downloading it. The default feed can be unavailable after a runtime
 is staged, so activation reuses the staged runtime without fetching the release again. Managed mirrors
 retain their publication checks.
+
+## 2026-12-11 — Use the upstream checkout lease for Pull
+
+Backport [T3 Code #52950](https://github.com/pingdotgg/t3code/pull/52950) as merged at
+`833567278f0855edd75ee18f4a7d626c46971fd3`. A manual and automatic pull can contend for the
+same Git index lock. The backport updates both automatic callers and the shared Git workflow
+service so all three use the existing lease. Take the upstream versions of these files on the
+next sync that includes this commit.
