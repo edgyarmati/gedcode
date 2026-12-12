@@ -848,3 +848,12 @@ Backport [T3 Code #52950](https://github.com/pingdotgg/t3code/pull/52950) as mer
 same Git index lock. The backport updates both automatic callers and the shared Git workflow
 service so all three use the existing lease. Take the upstream versions of these files on the
 next sync that includes this commit.
+
+## 2026-12-12 — Keep inline handoffs editable after a failed turn
+
+Backporting [T3 Code #54052](https://github.com/pingdotgg/t3code/pull/54052) gives a failed
+provider turn its own checkpoint. A session that never opened still relies on the next run's
+baseline. GedCode supports editing the first prompt after either failure when the destination
+received the handoff inline. Preserve that distinction when syncing the checkpoint and handoff
+code. The destination rewinds its own conversation to the start and replays the handoff.
+It cannot restore the source provider's files or resume its turn.
