@@ -40,6 +40,7 @@ import { crossesReleaseTrack } from "@t3tools/shared/cliRelease";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { REMOTE_SERVER_UPDATE_GUIDE_URL } from "./RemoteServerUpdateGuideLink";
 
 const UPDATE_STAGE_LABELS: Record<ServerUpdateStage, string> = {
   downloading: msg("Downloading…"),
@@ -47,8 +48,6 @@ const UPDATE_STAGE_LABELS: Record<ServerUpdateStage, string> = {
   resuming: msg("Restarting…"),
 };
 const pendingUpdateEnvironmentIds = new Set<EnvironmentId>();
-const REMOTE_SERVER_UPDATE_GUIDE_URL =
-  "https://github.com/edgyarmati/gedcode/blob/main/docs/ged/user/remote-access.md#update-a-linux-server";
 
 export function serverUpdateStageLabel(
   stage: ServerUpdateStage,

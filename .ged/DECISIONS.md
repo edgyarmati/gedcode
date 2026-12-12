@@ -854,3 +854,9 @@ staged versions. The published CLI entry point and the PATH launcher are `gedcod
 update uses the stable version advertised by the GedCode desktop feed. The upstream SSH bootstrap
 still trusts an unbranded runtime and cache. Keep that path unavailable in packaged GedCode until
 it can verify its runtime using GedCode's signing policy.
+
+A host that needs a manual update fails pairing before its code is redeemed. On first-time pairing,
+the Add Environment dialog and hosted pairing page show GedCode's host update guide alongside that
+failure because no saved environment exists yet to show the guide in Settings.
+The host query parameter keeps the hosted pairing page active after the credential is removed from
+the URL, so the router leaves time to read the outcome and retry.

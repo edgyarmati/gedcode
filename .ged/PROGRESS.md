@@ -675,3 +675,10 @@ the on-device dictation option.
 Ged CI passed on `445c1a6aa2`, and Ged Release run `48445521542` published the 0.8.1 Apple Silicon
 DMG and ZIP. Sparkle verified the archive and feed signatures, and the stable appcast points at
 the published ZIP. The GitHub release includes the tagged notes and the changelog since 0.7.0.
+
+## 2026-12-12 — First-time pairing on older Linux servers
+
+Issue #110's Add Environment and hosted pairing flows show the GedCode update guide when a host
+requires a manual update. A Chromium run against the dev app confirmed both links with a protocol-1
+host descriptor. Each attempt fetched only the descriptor, including a retry on the hosted page
+after the one-time token had been cleared from the URL.

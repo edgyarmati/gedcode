@@ -64,8 +64,9 @@ export function readHostedPairingRequest(url: URL = new URL(window.location.href
   } satisfies HostedPairingRequest;
 }
 
-export function hasHostedPairingRequest(url: URL = new URL(window.location.href)): boolean {
-  return readHostedPairingRequest(url) !== null;
+export function isHostedPairingLocation(url: URL): boolean {
+  // Keep the pairing page mounted after it removes the one-time token from the URL.
+  return url.pathname === "/pair" && Boolean(url.searchParams.get("host")?.trim());
 }
 
 export function buildHostedPairingUrl(input: {
