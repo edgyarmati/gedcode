@@ -843,11 +843,12 @@ retain their publication checks.
 
 ## 2026-12-10 — Stable Linux archives have their own signing key
 
-GedCode builds Linux CLI archives on native x64 and arm64 release runners. A release must have both
-archives and a signed digest manifest before its desktop feed can offer the version. The Ed25519
-key for Linux is separate from the desktop Sparkle key. Configured mirrors carry the same signed
-manifest and archives. The CLI and boot service check the signature before extraction and retain
-the result for staged updates that resume offline.
+GedCode builds Linux CLI archives on native x64 and arm64 release runners. PR CI runs the same
+arm64 archive build and smoke test without access to release signing or publication. A release must
+have both archives and a signed digest manifest before its desktop feed can offer the version. The
+Ed25519 key for Linux is separate from the desktop Sparkle key. Configured mirrors carry the same
+signed manifest and archives. The CLI and boot service check the signature before extraction and
+retain the result for staged updates that resume offline.
 
 Keep the existing archive filenames and internal `t3` runtime path so the stable launcher can find
 staged versions. The published CLI entry point and the PATH launcher are `gedcode`. GedCode's fleet

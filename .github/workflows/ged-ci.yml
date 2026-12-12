@@ -21,6 +21,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  linux_cli_arm64:
+    name: Smoke-test Linux CLI (arm64)
+    uses: ./.github/workflows/ged-linux-cli.yml
+    with:
+      arch: arm64
+      version: "0.0.0"
+
   checks:
     name: Format, lint, unused code
     runs-on: ubuntu-latest

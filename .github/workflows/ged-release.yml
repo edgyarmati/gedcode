@@ -69,73 +69,14 @@ jobs:
     name: Build Linux CLI (${{ matrix.arch }})
     needs: version
     if: needs.version.outputs.prerelease == 'false'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
     strategy:
       matrix:
-        include:
-          - arch: x64
-            runner: ubuntu-24.04
-            rust_target: x86_64-unknown-linux-gnu
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-            rust_target: aarch64-unknown-linux-gnu
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            /*
-            !/.repos/
-          sparse-checkout-cone-mode: false
-
-      - name: Install Linux packaging tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libatomic1 patchelf
-
-      - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1
-        with:
-          node-version-file: package.json
-          cache: true
-          run-install: true
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.rust_target }}
-
-      - name: Build and verify the CLI archive
-        env:
-          APP_VERSION: ${{ needs.version.outputs.version }}
-          CLI_ARCH: ${{ matrix.arch }}
-          RUST_TARGET: ${{ matrix.rust_target }}
-        run: |
-          set -euo pipefail
-          vp run --filter t3 build
-          node scripts/apply-web-brand-assets.ts production apps/server/dist/client
-          node apps/server/scripts/cli.ts build-exe --gedcode --verbose
-
-          cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "$RUST_TARGET"
-          monitor="$RUNNER_TEMP/cli-resource-monitor"
-          mkdir -p "$monitor/linux-$CLI_ARCH"
-          cp "native/resource-monitor/target/$RUST_TARGET/release/t3-resource-monitor" "$monitor/linux-$CLI_ARCH"
-
-          node scripts/build-cli-archive.ts --gedcode --platform linux --arch "$CLI_ARCH" \
-            --version "$APP_VERSION" --resource-monitor-dir "$monitor"
-          node scripts/smoke-cli-archive.ts --gedcode --expect-version "$APP_VERSION" \
-            --archive "release-cli/t3-$APP_VERSION-linux-$CLI_ARCH.tar.gz"
-
-      - name: Upload the verified CLI archive
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ged-linux-${{ matrix.arch }}
-          path: release-cli/t3-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
-          if-no-files-found: error
-          overwrite: true
-          compression-level: 0
+        arch: [x64, arm64]
+    uses: ./.github/workflows/ged-linux-cli.yml
+    with:
+      arch: ${{ matrix.arch }}
+      version: ${{ needs.version.outputs.version }}
+      upload_archive: true
 
   macos:
     name: Build macOS arm64
