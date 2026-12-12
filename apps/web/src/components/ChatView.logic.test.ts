@@ -769,20 +769,29 @@ describe("deriveAvailableRevertTurnCounts", () => {
   }
 
   it.each([
-    [false, "inline"],
-    [true, "inline"],
-    [true, "injected"],
+    ["startup", "inline"],
+    ["uncaptured", "inline"],
+    ["uncaptured", "injected"],
+    ["captured", "inline"],
+    ["captured", "injected"],
   ] as const)(
-    "offers conversation-only edit after the failed source run (delivered=%s, handoff=%s)",
-    (delivered, handoffDelivery) => {
+    "offers conversation-only edit after the failed source run (failure=%s, handoff=%s)",
+    (failure, handoffDelivery) => {
+      const captured = failure === "captured";
       const base = projection({ providerSessionId: ProviderSessionId.make("session") });
       const [a, b, c] = [base.runs[0]!, base.runs[1]!, base.runs[2]!];
       const handoffId = ContextHandoffId.make("handoff");
+      const checkpointId = CheckpointId.make("before-b");
       const state: typeof base = {
         ...base,
         providerThreads: base.providerThreads.map((pt) => ({ ...pt, firstRunOrdinal: 2 })),
         runs: [
-          { ...a, status: "failed", checkpointId: null, providerThreadId: otherProviderThreadId },
+          {
+            ...a,
+            status: "failed",
+            checkpointId: captured ? checkpointId : null,
+            providerThreadId: otherProviderThreadId,
+          },
           { ...b, status: "completed", contextHandoffId: handoffId },
           { ...c, status: "completed" },
         ],
@@ -793,7 +802,7 @@ describe("deriveAvailableRevertTurnCounts", () => {
           )
           .flatMap((turn) =>
             turn.runAttemptId === a.activeAttemptId
-              ? delivered
+              ? failure !== "startup"
                 ? [{ ...turn, providerThreadId: otherProviderThreadId }]
                 : []
               : [turn],
@@ -801,13 +810,12 @@ describe("deriveAvailableRevertTurnCounts", () => {
         checkpoints: [
           {
             ...base.checkpoints[0]!,
-            id: CheckpointId.make("before-b"),
+            id: checkpointId,
             scopeId: CheckpointScopeId.make("root"),
-            runId: null,
             ordinalWithinScope: 1,
-            appRunOrdinal: null,
-            status: "ready",
-            conversationOnly: true,
+            ...(captured
+              ? {}
+              : { runId: null, appRunOrdinal: null, conversationOnly: true as const }),
           },
           ...base.checkpoints.slice(1),
         ],

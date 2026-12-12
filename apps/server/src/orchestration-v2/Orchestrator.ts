@@ -69,6 +69,7 @@ import {
   type OrchestrationV2TurnItem,
   latestProviderTurnForAttempt,
   isIntermediateCheckpointBaseline,
+  isProviderHandoffPredecessor,
   repositoryRewindCheckpoint,
   parseGoalCommand,
   orchestrationV2RunWorkStartedAt,
@@ -16087,13 +16088,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       const intermediateBaseline = isIntermediateCheckpointBaseline(targetCheckpoint);
       const targetOrdinal = targetCheckpoint.appRunOrdinal ?? targetCheckpoint.ordinalWithinScope;
-      if (intermediateBaseline) {
+      const targetRun = projection.runs.find((run) => run.ordinal === targetOrdinal);
+      const rewindToHandoff =
+        intermediateBaseline || isProviderHandoffPredecessor(providerThread, targetRun);
+      if (rewindToHandoff) {
         if (command.restoreFiles !== false) {
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
             commandType: command.type,
-            cause:
-              "The preceding run has no file checkpoint. Rewind the conversation and keep file changes.",
+            cause: intermediateBaseline
+              ? "The preceding run has no file checkpoint. Rewind the conversation and keep file changes."
+              : "The preceding run belongs to another provider thread. Rewind the conversation and keep file changes.",
           });
         }
         const { rewindHandoff } = yield* mapDispatchError(command)(
@@ -16206,8 +16211,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           });
       }
 
-      if (!intermediateBaseline && targetOrdinal > 0) {
-        const targetRun = projection.runs.find((run) => run.ordinal === targetOrdinal);
+      if (!rewindToHandoff && targetOrdinal > 0) {
         const targetProviderTurn =
           targetRun === undefined ? undefined : providerTurnForRun(projection, targetRun);
         if (

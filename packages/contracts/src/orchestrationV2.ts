@@ -1768,19 +1768,24 @@ export function isIntermediateCheckpointBaseline(
   );
 }
 
+export function isProviderHandoffPredecessor(
+  providerThread: OrchestrationV2ProviderThread,
+  predecessor: OrchestrationV2Run | undefined,
+): predecessor is OrchestrationV2Run & { readonly providerThreadId: ProviderThreadId } {
+  return (
+    predecessor?.status === "failed" &&
+    predecessor.providerThreadId !== null &&
+    predecessor.providerThreadId !== providerThread.id &&
+    providerThread.firstRunOrdinal === predecessor.ordinal + 1
+  );
+}
+
 export function findProviderHandoffAtRewindBoundary(
   providerThread: OrchestrationV2ProviderThread,
   predecessor: OrchestrationV2Run | undefined,
   handoffs: ReadonlyArray<OrchestrationV2ContextHandoff>,
 ): OrchestrationV2ContextHandoff | undefined {
-  if (
-    predecessor?.status !== "failed" ||
-    predecessor.checkpointId !== null ||
-    predecessor.providerThreadId === null ||
-    predecessor.providerThreadId === providerThread.id ||
-    providerThread.firstRunOrdinal !== predecessor.ordinal + 1
-  )
-    return undefined;
+  if (!isProviderHandoffPredecessor(providerThread, predecessor)) return undefined;
   const sourceId = predecessor.providerThreadId;
   return handoffs.find(
     (handoff) =>
