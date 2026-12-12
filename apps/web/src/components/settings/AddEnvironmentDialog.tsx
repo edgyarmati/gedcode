@@ -68,6 +68,11 @@ import {
   formatDesktopSshConnectionError,
 } from "./ConnectionsSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  isManualHostUpdateError,
+  type ManualHostUpdateError,
+  RemoteServerUpdateGuideLink,
+} from "../RemoteServerUpdateGuideLink";
 
 const SSH_PROTOCOL_NAME = "SSH";
 const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
@@ -89,12 +94,14 @@ export function AddEnvironmentDialog({
   /** A machine the user chose elsewhere to pair with; they supply only the pairing code. */
   readonly prefill?: AddEnvironmentPrefill | null;
   readonly routeTarget: EnvironmentPresentation | null;
-  readonly error: string | null;
+  readonly error: string | ManualHostUpdateError | null;
   readonly savedEnvironments: ReadonlyArray<EnvironmentPresentation>;
   readonly onOpenChange: (open: boolean) => void;
-  readonly onErrorChange: (error: string | null) => void;
+  readonly onErrorChange: (error: string | ManualHostUpdateError | null) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
+  const errorMessage = typeof error === "string" ? error : thrownErrorMessage(error, messages);
   const desktopBridge = window.desktopBridge;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
@@ -135,7 +142,7 @@ export function AddEnvironmentDialog({
   const isSshDiscoveryActive = desktopBridge !== undefined && open && savedBackendMode === "ssh";
   const desktopSshHosts = useEnvironmentQuery(
     isSshDiscoveryActive ? desktopSshHostsStateAtom : null,
-    useMessages(),
+    messages,
   );
   // The discovery atom is kept alive across dialog opens, so re-read SSH config
   // each time the SSH tab is shown; stale hosts stay visible while it refreshes.
@@ -256,13 +263,13 @@ export function AddEnvironmentDialog({
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
     if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
+      if (session === savedBackendSessionRef.current && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         const message =
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`Failed to add backend.`;
-        onErrorChange(message);
+        onErrorChange(isManualHostUpdateError(error) ? error : message);
         toastManager.add(
           stackedThreadToast({
             type: "error",
@@ -511,7 +518,17 @@ export function AddEnvironmentDialog({
         </div>
       ) : null}
       {renderRemoteFields()}
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {errorMessage ? (
+        <p className="text-xs text-destructive" role="alert">
+          {errorMessage}
+          {error !== null && typeof error !== "string" ? (
+            <>
+              {" "}
+              <RemoteServerUpdateGuideLink />
+            </>
+          ) : null}
+        </p>
+      ) : null}
       <Button
         variant="outline"
         className="w-full"
@@ -638,9 +655,9 @@ export function AddEnvironmentDialog({
             />
           </label>
         </div>
-        {error || discoveredSshHostsError ? (
+        {errorMessage || discoveredSshHostsError ? (
           <Alert variant="error">
-            <AlertDescription>{error ?? discoveredSshHostsError}</AlertDescription>
+            <AlertDescription>{errorMessage ?? discoveredSshHostsError}</AlertDescription>
           </Alert>
         ) : null}
         <Button

@@ -6,7 +6,6 @@ import {
   localSwitchBlockReason,
   collectServerUpdateTargets,
   describeUpdateCapsule,
-  resolveFleetTargetVersion,
   resolveRestoredRetry,
   runUpdateEverything,
   type UpdateEverythingMachine,
@@ -60,18 +59,6 @@ function withoutDesktopControl(base: UpdateEverythingMachine): UpdateEverythingM
   };
 }
 
-describe("resolveFleetTargetVersion", () => {
-  it("moves servers to a newer release on this app's track only", () => {
-    const offered = "0.1.14-nightly.20261201.5550";
-    expect(resolveFleetTargetVersion(offered, "0.1.14-nightly.20261201.5564")).toBe(
-      "0.1.14-nightly.20261201.5564",
-    );
-    expect(resolveFleetTargetVersion(offered, "0.1.14-nightly.20261201.5530")).toBe(offered);
-    expect(resolveFleetTargetVersion(offered, "0.1.15")).toBe(offered);
-    expect(resolveFleetTargetVersion(offered, null)).toBe(offered);
-  });
-});
-
 describe("collectServerUpdateTargets", () => {
   it("updates remote servers that can move to the target and names every skipped one", () => {
     const { targets, skipped } = collectServerUpdateTargets(
@@ -118,7 +105,6 @@ describe("collectServerUpdateTargets", () => {
 describe("collectChannelSwitchTargets", () => {
   const NIGHTLY = "0.1.4-nightly.20261027.3796";
   const OLD_NIGHTLY = "0.1.3-nightly.20261001.3500";
-  const NEWER_NIGHTLY = "0.1.4-nightly.20261020.3700";
   // What each server reports as its database's highest migration.
   const host = (
     base: UpdateEverythingMachine,
@@ -136,20 +122,19 @@ describe("collectChannelSwitchTargets", () => {
     },
   });
 
-  it("moves nightly hosts to stable only when stable knows their database", () => {
+  it("checks desktop databases without using registry metadata to update CLI hosts", () => {
     const stable = { channel: "latest" as const, version: "0.1.3", databaseMigration: 69 };
     const { targets, skipped } = collectChannelSwitchTargets(
       [
         host(machine("this-app", NIGHTLY, "desktop-managed", { hostedByThisApp: true }), 72),
         host(machine("old-service", OLD_NIGHTLY, "boot-service"), 69),
-        // Service launchers refuse older versions, even when the database allows it.
-        host(machine("newer-service", NEWER_NIGHTLY, "boot-service"), 69),
         host(machine("linux-desktop", OLD_NIGHTLY, "desktop-managed"), 69),
-        host(machine("new-service", NIGHTLY, "boot-service"), 72),
-        host(machine("old-server", "0.1.2-nightly.20260901.3000", "boot-service"), undefined),
+        host(machine("new-linux-desktop", NIGHTLY, "desktop-managed"), 72),
+        host(machine("old-server", "0.1.2-nightly.20260901.3000", "desktop-managed"), undefined),
         host(machine("mac-desktop", OLD_NIGHTLY, "desktop-managed"), 69, "darwin"),
         host(machine("preview", "0.1.3-preview.20261026.3702", "boot-service"), 69),
         host(machine("stable", "0.1.3", "boot-service"), 69),
+        host(machine("behind-service", "0.1.2", "boot-service"), 69),
         host(machine("stable-desktop", "0.1.2", "desktop-managed"), 68),
         // Already current, but its saved track may still say Nightly.
         host(machine("current-desktop", "0.1.3", "desktop-managed"), 69, "darwin"),
@@ -165,21 +150,21 @@ describe("collectChannelSwitchTargets", () => {
         target.trackOnly ?? false,
       ]),
     ).toEqual([
-      ["old-service", "0.1.3", undefined, false],
       ["linux-desktop", "0.1.3", "latest", false],
       ["stable-desktop", "0.1.3", "latest", false],
       ["current-desktop", "0.1.3", "latest", true],
     ]);
     expect(targets.every((target) => target.targetDatabaseMigration === 69)).toBe(true);
     expect(skipped.map((entry) => [entry.label, entry.reason])).toEqual([
-      ["newer-service", "run `t3 update --channel stable --allow-downgrade` there"],
+      ["old-service", "change the update track on that machine"],
       [
-        "new-service",
+        "new-linux-desktop",
         "its database has changes 0.1.3 does not support yet; stay on Nightly until Stable has them",
       ],
       ["old-server", "its server predates database checks; update it on Nightly first"],
       ["mac-desktop", "switch the Mac app on that Mac"],
       ["preview", "runs a preview build"],
+      ["behind-service", "update T3 Code on that machine"],
     ]);
   });
 
@@ -199,9 +184,9 @@ describe("collectChannelSwitchTargets", () => {
     const nightly = { channel: "nightly" as const, version: NIGHTLY, databaseMigration: 72 };
     const { targets, skipped } = collectChannelSwitchTargets(
       [
-        host(machine("service", "0.1.2", "boot-service"), 70),
+        host(machine("desktop", "0.1.2", "desktop-managed"), 70),
         // A Stable tag built a migration the latest Nightly does not have yet.
-        host(machine("ahead", "0.1.3", "boot-service"), 73),
+        host(machine("ahead", "0.1.3", "desktop-managed"), 73),
         withoutDesktopControl(machine("old-desktop", "0.1.2", "desktop-managed")),
         // Already on Nightly, so it needs an update rather than a channel switch.
         withoutDesktopControl(machine("behind-desktop", OLD_NIGHTLY, "desktop-managed")),
@@ -213,7 +198,7 @@ describe("collectChannelSwitchTargets", () => {
     );
 
     expect(targets.map((target) => [target.serverLabel, target.targetVersion])).toEqual([
-      ["service", NIGHTLY],
+      ["desktop", NIGHTLY],
     ]);
     expect(skipped.map((entry) => [entry.label, entry.reason])).toEqual([
       [
@@ -313,7 +298,6 @@ describe("resolveRestoredRetry", () => {
       environmentId: "remote",
       serverLabel: "remote",
       selfUpdate: "boot-service",
-      installation: undefined,
       desktopAppUpdate: false,
       targetVersion: "0.1.12",
     });

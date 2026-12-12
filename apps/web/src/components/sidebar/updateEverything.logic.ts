@@ -7,10 +7,8 @@ import {
   type DesktopUpdateChannel,
   type EnvironmentId,
   type ServerConfig,
-  type ServerSelfUpdateCapability,
 } from "@t3tools/contracts";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import { compareSemverVersions } from "@t3tools/shared/semver";
 import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
@@ -78,19 +76,6 @@ export interface SkippedMachine {
 // fds) cannot be updated from here, and their desktop app is not necessarily the stale part.
 const UPDATE_ON_THAT_MACHINE = msg("update T3 Code on that machine");
 
-/** The registry can know a release this app's own check has not found yet. Only a newer release on
- * the app's track raises the version servers move to. */
-export function resolveFleetTargetVersion(
-  appTarget: string,
-  registryVersion: string | null,
-): string {
-  return registryVersion !== null &&
-    cliReleaseChannelOf(registryVersion) === cliReleaseChannelOf(appTarget) &&
-    compareSemverVersions(registryVersion, appTarget) > 0
-    ? registryVersion
-    : appTarget;
-}
-
 /** Skip current and app-hosted servers; the latter update with the app and would relaunch mid-run.
  * Desktop-managed servers use their own feed. Each server's updater checks that it can install the
  * release before it restarts, so no registry precheck runs here. */
@@ -153,7 +138,6 @@ export function collectServerUpdateTargets(
       environmentId: machine.environmentId,
       serverLabel: machine.label,
       selfUpdate,
-      installation: config.environment.capabilities.serverInstallation,
       desktopAppUpdate,
       targetVersion,
     };
@@ -321,8 +305,8 @@ function managedMachineUpdateDenial(
   );
 }
 
-/** Servers move to the release; desktop-managed hosts reinstall their app on its track. A desktop
- * host already current gets a track-only request, since its saved track may still differ. */
+/** Desktop-managed hosts reinstall their app on its track. An already-current host gets a
+ * track-only request, since its saved track may still differ. */
 export function collectChannelSwitchTargets(
   machines: ReadonlyArray<UpdateEverythingMachine>,
   release: ChannelSwitchRelease,
@@ -335,17 +319,13 @@ export function collectChannelSwitchTargets(
     if (machine.hostedByThisApp) continue;
     const skip = (reason: string) =>
       skipped.push({ environmentId: machine.environmentId, label: machine.label, reason });
-    const target = (
-      selfUpdate: ServerSelfUpdateCapability,
-      targetVersion: string,
-    ): ServerUpdateTarget => ({
+    const target = (targetVersion: string): ServerUpdateTarget => ({
       environmentId: machine.environmentId,
       serverLabel: machine.label,
-      selfUpdate,
-      installation: config?.environment.capabilities.serverInstallation,
+      selfUpdate: "desktop-managed",
       desktopAppUpdate: config !== null && supportsDesktopAppUpdate(config),
       targetVersion,
-      ...(selfUpdate === "desktop-managed" ? { channel: release.channel } : {}),
+      channel: release.channel,
       ...(release.databaseMigration === undefined
         ? {}
         : { targetDatabaseMigration: release.databaseMigration }),
@@ -357,14 +337,12 @@ export function collectChannelSwitchTargets(
       sameTrack &&
       resolveVersionMismatch(serverVersion, release.version) === null
     ) {
-      const move = trackSwitchMove(config, true, resolve);
       if (
-        !("skip" in move) &&
-        move.selfUpdate === "desktop-managed" &&
+        trackSwitchDenial(config, true, resolve) === null &&
         unavailableReason(machine, resolve) === null &&
         managedMachineUpdateDenial(config, release.version, resolve) === undefined
       ) {
-        targets.push({ ...target(move.selfUpdate, serverVersion), trackOnly: true });
+        targets.push({ ...target(serverVersion), trackOnly: true });
       }
       continue;
     }
@@ -378,9 +356,9 @@ export function collectChannelSwitchTargets(
       skip(managedDenial);
       continue;
     }
-    const move = trackSwitchMove(config, sameTrack, resolve);
-    if ("skip" in move) {
-      skip(move.skip);
+    const trackDenial = trackSwitchDenial(config, sameTrack, resolve);
+    if (trackDenial !== null) {
+      skip(trackDenial);
       continue;
     }
     const blocked = channelSwitchBlockReason(
@@ -393,19 +371,7 @@ export function collectChannelSwitchTargets(
       skip(blocked);
       continue;
     }
-    // Service launchers only accept newer versions, so leaving for an older release is manual.
-    if (
-      move.selfUpdate === "boot-service" &&
-      compareSemverVersions(release.version, serverVersion) <= 0
-    ) {
-      skip(
-        resolve(
-          msg`run \`${{ command: `t3 update --channel ${release.channel === "nightly" ? "nightly" : "stable"} --allow-downgrade` }}\` there`,
-        ),
-      );
-      continue;
-    }
-    targets.push(target(move.selfUpdate, release.version));
+    targets.push(target(release.version));
   }
   return { targets, skipped };
 }
@@ -420,7 +386,7 @@ export function awaitsTrackSwitch(
     !machine.hostedByThisApp &&
     config !== null &&
     !isOnTrack(config.environment.serverVersion, channel) &&
-    !("skip" in trackSwitchMove(config, false, m))
+    trackSwitchDenial(config, false, m) === null
   );
 }
 
@@ -428,30 +394,30 @@ function isOnTrack(version: string, channel: DesktopUpdateChannel): boolean {
   return cliReleaseChannelOf(version) !== "preview" && desktopUpdateChannelOf(version) === channel;
 }
 
-/** How a switch moves a host, or why it never can from here, whatever the release. */
-function trackSwitchMove(
+function trackSwitchDenial(
   config: NonNullable<UpdateEverythingMachine["serverConfig"]>,
   sameTrack: boolean,
   resolve: MessageResolver,
-): { readonly selfUpdate: ServerSelfUpdateCapability } | { readonly skip: string } {
+): string | null {
   if (cliReleaseChannelOf(config.environment.serverVersion) === "preview") {
-    return { skip: resolve(msg("runs a preview build")) };
+    return resolve(msg("runs a preview build"));
   }
   const selfUpdate = resolveServerSelfUpdateCapability(config);
-  if (selfUpdate === null) return { skip: resolve(msg("needs a manual update")) };
-  if (selfUpdate !== "desktop-managed") return { selfUpdate };
-  if (config.environment.capabilities.desktopAppChannelSwitch !== true) {
-    return {
-      skip: resolve(
-        sameTrack ? UPDATE_ON_THAT_MACHINE : msg("change the update track on that machine"),
-      ),
-    };
+  if (selfUpdate === null) return resolve(msg("needs a manual update"));
+  // npm's track metadata cannot select a GedCode CLI archive or validate its database migrations.
+  if (
+    selfUpdate !== "desktop-managed" ||
+    config.environment.capabilities.desktopAppChannelSwitch !== true
+  ) {
+    return resolve(
+      sameTrack ? UPDATE_ON_THAT_MACHINE : msg("change the update track on that machine"),
+    );
   }
   // Squirrel.Mac renames the bundle for the new track and then cannot relaunch it.
   if (!sameTrack && config.environment.platform.os === "darwin") {
-    return { skip: resolve(msg("switch the Mac app on that Mac")) };
+    return resolve(msg("switch the Mac app on that Mac"));
   }
-  return { selfUpdate };
+  return null;
 }
 
 export interface UpdateEverythingSteps<Providers, Servers> {

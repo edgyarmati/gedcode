@@ -61,6 +61,7 @@ const runExecutable = Effect.fn("runExecutable")(function* (
 const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
   readonly archive: string;
   readonly expectVersion: string;
+  readonly gedcode: boolean;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -96,11 +97,13 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
     });
   }
   const contentDir = path.join(scratch, root);
-  const executable = path.join(contentDir, platform === "win32" ? "t3.exe" : "t3");
+  const runtime = path.join(contentDir, platform === "win32" ? "t3.exe" : "t3");
+  const executable = input.gedcode ? path.join(contentDir, "gedcode") : runtime;
+  const webIndex = path.join(contentDir, "client/index.html");
   const bundledLibatomic = path.join(contentDir, "lib/libatomic.so.1");
   for (const required of [
-    executable,
-    path.join(contentDir, "client/index.html"),
+    runtime,
+    webIndex,
     path.join(contentDir, "client/.vite/manifest.json"),
     ...(platform === "linux" ? [bundledLibatomic, `${bundledLibatomic}.LICENSE`] : []),
   ]) {
@@ -111,10 +114,19 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
       });
     }
   }
+  if (input.gedcode) {
+    const index = yield* fs.readFileString(webIndex);
+    if (!index.includes("<title>GedCode")) {
+      return yield* new CliArchiveSmokeError({
+        step: "checking the web client identity",
+        detail: "expected the browser title to start with GedCode",
+      });
+    }
+  }
 
   // The runner has libatomic installed; fresh Ubuntu servers do not.
   if (platform === "linux") {
-    const ldd = yield* spawner.string(ChildProcess.make("ldd", [executable]));
+    const ldd = yield* spawner.string(ChildProcess.make("ldd", [runtime]));
     // Older glibc prints the path as given, newer prints it resolved; compare both resolved.
     const loaded = /libatomic\.so\.1 => (\/.*) \(0x[0-9a-f]+\)/.exec(ldd)?.[1];
     if (
@@ -129,7 +141,10 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
   }
 
   const version = yield* runExecutable(executable, ["--version"], contentDir);
-  if (version.exitCode !== 0 || !version.stdout.includes(input.expectVersion)) {
+  const versionMatches = input.gedcode
+    ? version.stdout.trim() === `gedcode v${input.expectVersion}`
+    : version.stdout.includes(input.expectVersion);
+  if (version.exitCode !== 0 || !versionMatches) {
     return yield* new CliArchiveSmokeError({
       step: "running --version",
       detail: `exit ${String(version.exitCode)}\n${version.stdout}${version.stderr}`,
@@ -211,6 +226,10 @@ const command = Command.make(
   {
     archive: Flag.String("archive"),
     expectVersion: Flag.String("expect-version"),
+    gedcode: Flag.Boolean("gedcode").pipe(
+      Flag.withDescription("Verify the GedCode command and web identity."),
+      Flag.withDefault(false),
+    ),
   },
   (input) => smokeCliArchive(input).pipe(Effect.scoped),
 ).pipe(Command.withDescription("Extract a CLI archive and run its executable."));

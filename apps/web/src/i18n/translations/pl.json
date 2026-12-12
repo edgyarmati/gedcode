@@ -8558,40 +8558,18 @@
   "29a18fcd5f9d57b0": [["serverLabel"], " zaktualizowany"],
   "4b827101f8a6eebf": ["Aplikacja desktopowa ponownie uruchomiona na ", ["version"], "."],
   "a3bb3a0a88263cca": ["Połączono ponownie z t3@", ["version"], "."],
-  "90d7f42565532a9d": "Clipboard API jest niedostępne podczas kopiowania polecenia aktualizacji.",
-  "a44c52a5872e5f6a": "Nie udało się skopiować polecenia aktualizacji do schowka.",
-  "d301890d58e8e79d": "Clipboard API jest niedostępne podczas kopiowania polecenia ponownego uruchomienia.",
-  "2bf4d5fc40e2f0fa": "Nie udało się skopiować polecenia ponownego uruchomienia do schowka.",
   "5212684812814585": [
     "Zaktualizować aplikacje desktopowe T3 Code na ",
     ["servers"],
     "? Zostaną zamknięte i ponownie uruchomione na tych komputerach."
   ],
   "4b615738deb70c94": "Zaktualizuj wszystkie",
-  "fcd997c4fbc229c5": "Polecenie aktualizacji skopiowane",
-  "8b21f11b7c0996f8": "Polecenie ponownego uruchomienia skopiowane",
-  "9aebed060b7e8b35": [
-    "Uruchom `",
-    ["command"],
-    "` na ",
-    ["serverLabel"],
-    ", a następnie uruchom ponownie t3 z Twoimi zwykłymi opcjami."
-  ],
-  "966bdcf0e0beaf09": [
-    "Zatrzymaj t3 na ",
-    ["serverLabel"],
-    ", a następnie uruchom ponownie z `",
-    ["command"],
-    "` używając tego samego podpolecenia i opcji. To nie aktualizuje zainstalowanego polecenia t3."
-  ],
-  "bb3c0629dd10fa7b": "Nie udało się skopiować polecenia aktualizacji",
   "1b9a7ec8537ef018": [
     "Zaktualizować aplikację desktopową T3 Code, która uruchamia ",
     ["serverLabel"],
     "? Zostanie zamknięta i ponownie uruchomiona na tym komputerze."
   ],
   "791034d8f578b489": "Skopiuj polecenie aktualizacji",
-  "e57d9acafee56822": "Skopiuj polecenie ponownego uruchomienia",
   "bbcecf4812943489": "Zaktualizuj",
   "0f653542ff9c0cae": [["action"], " dla ", ["serverLabel"]],
   "f8725d62bc72896d": "Przełącz tory w sekcji O aplikacji → Tor aktualizacji",
@@ -23252,7 +23230,6 @@
     " ich nie będzie miało."
   ],
   "95e8a42009e3e264": "Ta aplikacja nie może przełączyć: jej serwer nie jest połączony, więc nie można sprawdzić jej bazy danych.",
-  "87bfe43f232120be": ["uruchom tam `", ["command"], "`"],
   "57b3e781016d3dff": "uruchamia wersję preview",
   "c046472a4d7893f5": "zmień kanał aktualizacji na tym komputerze",
   "a939bb5278f574b8": "przełącz aplikację Mac na tym Macu",
@@ -24855,5 +24832,6 @@
   "ecb52f0adaf37909": "GedCode nie zbiera danych o użytkowaniu.",
   "797e1de9bb2deae5": "Zobacz swoje agenty i zaimportuj projekty.",
   "055ed9c0f9770e0a": "Jak przetwarzamy Twoje dane. GedCode nie zbiera danych o użytkowaniu.",
-  "c4683ae1c522240f": "Strona główna GedCode"
+  "c4683ae1c522240f": "Strona główna GedCode",
+  "86468251595406a4": ["Zaktualizuj GedCode na ", ["serverLabel"]]
 }

@@ -1,5 +1,6 @@
 import { Alert, AlertDescription } from "../ui/alert";
 import type { AuthSessionState } from "@t3tools/contracts";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -17,6 +18,11 @@ import { Input } from "../ui/input";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { m, type MessageResolver } from "../../i18n/messages";
+import {
+  isManualHostUpdateError,
+  type ManualHostUpdateError,
+  RemoteServerUpdateGuideLink,
+} from "../RemoteServerUpdateGuideLink";
 
 export function PairingPendingSurface() {
   const gt = useGT();
@@ -159,10 +165,11 @@ export function HostedPairingRouteSurface() {
     }
   });
   const gt = useGT();
+  const messages = useMessages();
   const [status, setStatus] = useState<"confirm" | "pairing" | "paired" | "error">(
     origin ? "confirm" : "error",
   );
-  const [message, setMessage] = useState(() =>
+  const [message, setMessage] = useState<string | ManualHostUpdateError>(() =>
     origin
       ? m(msg("This link adds a backend to this browser. Continue only if you trust it."))
       : request
@@ -171,8 +178,12 @@ export function HostedPairingRouteSurface() {
   );
   const [canRetry, setCanRetry] = useState(false);
   // Nothing is sent to the link's host until the user confirms.
-  // The token stays in the URL until then: the root route picks this page from it.
   const tokenSubmittedRef = useRef(false);
+
+  const openApp = () => {
+    stripPairingTokenFromUrl();
+    window.location.href = "/";
+  };
 
   const submitHostedPairingRequest = async () => {
     if (!request) {
@@ -214,8 +225,11 @@ export function HostedPairingRouteSurface() {
     tokenSubmittedRef.current = false;
     setStatus("error");
     setCanRetry(true);
+    const error = squashAtomCommandFailure(result);
     setMessage(
-      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result)) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
+      isManualHostUpdateError(error)
+        ? error
+        : gt`${{ error: errorMessageFromUnknown(error) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
     );
   };
 
@@ -231,7 +245,15 @@ export function HostedPairingRouteSurface() {
                 ? gt`Add this backend?`
                 : gt`Pairing backend`
         }
-        description={message}
+        description={
+          typeof message === "string" ? (
+            message
+          ) : (
+            <span role="alert">
+              {thrownErrorMessage(message, messages)} <RemoteServerUpdateGuideLink />
+            </span>
+          )
+        }
       />
 
       {request ? (
@@ -245,7 +267,7 @@ export function HostedPairingRouteSurface() {
         </div>
       ) : null}
 
-      {status === "error" ? (
+      {status === "error" && typeof message === "string" ? (
         <Alert variant="error" className="mt-5">
           <AlertDescription>
             <T>
@@ -262,14 +284,7 @@ export function HostedPairingRouteSurface() {
             <Button size="sm" onClick={() => void submitHostedPairingRequest()}>
               <T>Add backend</T>
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                stripPairingTokenFromUrl();
-                window.location.href = "/";
-              }}
-            >
+            <Button size="sm" variant="outline" onClick={openApp}>
               <T>Cancel</T>
             </Button>
           </>
@@ -282,8 +297,8 @@ export function HostedPairingRouteSurface() {
             <T>Try again</T>
           </Button>
         ) : null}
-        {status === "paired" ? (
-          <Button size="sm" variant="outline" onClick={() => (window.location.href = "/")}>
+        {status === "paired" || origin === null ? (
+          <Button size="sm" variant="outline" onClick={openApp}>
             <T>Open app</T>
           </Button>
         ) : null}

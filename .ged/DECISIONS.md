@@ -841,6 +841,27 @@ release feed lists the archive when downloading it. The default feed can be unav
 is staged, so activation reuses the staged runtime without fetching the release again. Managed mirrors
 retain their publication checks.
 
+## 2026-12-10 — Stable Linux archives have their own signing key
+
+GedCode builds Linux CLI archives on native x64 and arm64 release runners. PR CI runs the same
+arm64 archive build and smoke test without access to release signing or publication. A release must
+have both archives and a signed digest manifest before its desktop feed can offer the version. The
+Ed25519 key for Linux is separate from the desktop Sparkle key. Configured mirrors carry the same
+signed manifest and archives. The CLI and boot service check the signature before extraction and
+retain the result for staged updates that resume offline.
+
+Keep the existing archive filenames and internal `t3` runtime path so the stable launcher can find
+staged versions. The published CLI entry point and the PATH launcher are `gedcode`. GedCode's fleet
+update uses the stable version advertised by the GedCode desktop feed. The upstream SSH bootstrap
+still trusts an unbranded runtime and cache. Keep that path unavailable in packaged GedCode until
+it can verify its runtime using GedCode's signing policy.
+
+A host that needs a manual update fails pairing before its code is redeemed. On first-time pairing,
+the Add Environment dialog and hosted pairing page show GedCode's host update guide alongside that
+failure because no saved environment exists yet to show the guide in Settings.
+The host query parameter keeps the hosted pairing page active after the credential is removed from
+the URL, so the router leaves time to read the outcome and retry.
+
 ## 2026-12-11 — Use the upstream checkout lease for Pull
 
 Backport [T3 Code #52950](https://github.com/pingdotgg/t3code/pull/52950) as merged at

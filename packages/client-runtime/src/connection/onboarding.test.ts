@@ -543,23 +543,33 @@ describe("connection onboarding", () => {
     }).pipe(Effect.provide(layerPairingOnboarding({ failExchange: true }))),
   );
 
-  it.effect("rejects an incompatible server without consuming the pairing credential", () =>
-    Effect.gen(function* () {
-      const calls: Array<{ readonly url: string; readonly init: RequestInit }> = [];
-      const error = yield* preparePairingRegistration({
-        host: "remote.example.test",
-        pairingCode: "pairing-token",
-      }).pipe(
-        Effect.provide(
-          layerPairingOnboarding({ protocolVersion: ORCHESTRATION_PROTOCOL_VERSION + 1 }, calls),
-        ),
-        Effect.flip,
-      );
-      expect(error).toMatchObject({ reason: "unsupported" });
-      expect(calls.map((call) => call.url)).toEqual([
-        "https://remote.example.test/.well-known/t3/environment",
-      ]);
-    }),
+  it.effect.each([
+    {
+      host: "a newer server",
+      protocolVersion: ORCHESTRATION_PROTOCOL_VERSION + 1,
+      update: undefined,
+    },
+    {
+      host: "a server that needs a manual update",
+      protocolVersion: ORCHESTRATION_PROTOCOL_VERSION - 1,
+      update: "manual",
+    },
+  ] as const)(
+    "rejects $host without consuming the pairing credential",
+    ({ protocolVersion, update }) =>
+      Effect.gen(function* () {
+        const calls: Array<{ readonly url: string; readonly init: RequestInit }> = [];
+        const error = yield* preparePairingRegistration({
+          host: "remote.example.test",
+          pairingCode: "pairing-token",
+        }).pipe(Effect.provide(layerPairingOnboarding({ protocolVersion }, calls)), Effect.flip);
+        assert.instanceOf(error, ConnectionBlockedError);
+        expect(error.reason).toBe("unsupported");
+        expect(error.serverUpdateRequired).toBe(update);
+        expect(calls.map((call) => call.url)).toEqual([
+          "https://remote.example.test/.well-known/t3/environment",
+        ]);
+      }),
   );
   it.effect.each([{ label: "read-only", scopes: ["orchestration:read"] }] as const)(
     "preserves the $label grant when pairing a remote environment",

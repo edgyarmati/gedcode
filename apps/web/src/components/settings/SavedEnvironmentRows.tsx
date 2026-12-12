@@ -260,6 +260,10 @@ export function SavedBackendListRow({
     isConnected &&
     versionMismatch !== null &&
     (serverUpdateState.status === "idle" || serverUpdateState.status === "failed");
+  const blockedServerUpdate =
+    unsupported && serverUpdateState.status !== "running"
+      ? environment.entry.serverUpdateRequired
+      : undefined;
 
   const statusTooltip = `${
     unsupported
@@ -401,9 +405,7 @@ export function SavedBackendListRow({
         </>
       }
     >
-      {unsupported &&
-      environment.entry.serverUpdateRequired === true &&
-      serverUpdateState.status !== "running" ? (
+      {blockedServerUpdate === true ? (
         <OutdatedServerUpdateAction
           environmentId={environmentId}
           serverLabel={gt({
@@ -415,18 +417,21 @@ export function SavedBackendListRow({
           label={serverUpdateState.status === "failed" ? gt`Retry update` : gt`Update`}
         />
       ) : null}
-      {showUpdateAction ? (
+      {showUpdateAction || blockedServerUpdate === "manual" ? (
         <ServerUpdateAction
           environmentId={environmentId}
           serverLabel={gt({
             context: "names a T3 server inside sentences such as {serverLabel} updated",
           })`${{ label: environment.label }} server`}
-          selfUpdate={resolveServerSelfUpdateCapability(environment.serverConfig)}
-          installation={environment.serverConfig?.environment.capabilities.serverInstallation}
+          selfUpdate={
+            blockedServerUpdate === "manual"
+              ? null
+              : resolveServerSelfUpdateCapability(environment.serverConfig)
+          }
           desktopAppUpdate={supportsDesktopAppUpdate(environment.serverConfig)}
-          targetVersion={versionMismatch.clientVersion}
+          targetVersion={versionMismatch?.clientVersion ?? APP_VERSION}
           label={serverUpdateState.status === "failed" ? gt`Retry update` : gt`Update`}
-          appearance="icon"
+          appearance={blockedServerUpdate === "manual" ? "button" : "icon"}
         />
       ) : null}
       <span className="group/pin inline-flex">

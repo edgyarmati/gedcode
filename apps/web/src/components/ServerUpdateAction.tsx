@@ -11,7 +11,6 @@ import { environmentSession } from "~/state/session";
 import type {
   DesktopUpdateChannel,
   EnvironmentId,
-  ServerInstallation,
   ServerSelfUpdateCapability,
 } from "@t3tools/contracts";
 import {
@@ -30,7 +29,6 @@ import { msg, T, useGT, useMessages } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { serverEnvironment, updateOutdatedServer } from "~/state/server";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -38,11 +36,11 @@ import { useServerConfigs } from "~/state/entities";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { environmentPresentations } from "~/state/presentation";
 import { ManagedControl } from "./ManagedPolicy";
-import { manualServerUpdateCommand } from "~/versionSkew";
 import { crossesReleaseTrack } from "@t3tools/shared/cliRelease";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { REMOTE_SERVER_UPDATE_GUIDE_URL } from "./RemoteServerUpdateGuideLink";
 
 const UPDATE_STAGE_LABELS: Record<ServerUpdateStage, string> = {
   downloading: msg("Downloading…"),
@@ -100,7 +98,6 @@ export interface ServerUpdateTarget {
   readonly environmentId: EnvironmentId;
   readonly serverLabel: string;
   readonly selfUpdate: ServerSelfUpdateCapability | null;
-  readonly installation?: ServerInstallation | undefined;
   readonly desktopAppUpdate?: boolean;
   readonly targetVersion: string;
   /** Set only by a track switch; the host's desktop app moves to this track. */
@@ -279,7 +276,6 @@ export function ServerUpdateAction({
   environmentId,
   serverLabel,
   selfUpdate,
-  installation,
   desktopAppUpdate = false,
   targetVersion,
   channel,
@@ -297,37 +293,6 @@ export function ServerUpdateAction({
   const canUpdate = useAtomValue(sessionStateAtom, canUpdateServer);
   const updatesDenial = managedUpdatesDenial(useManagedPolicy(environmentId), messages);
   const update = useServerUpdate();
-  const updatesInstall =
-    installation?.kind === "npm-global" || installation?.kind === "t3-launcher";
-  const { copyToClipboard } = useCopyToClipboard<{ command: string }>({
-    target: updatesInstall
-      ? {
-          target: "update command",
-          unavailableMessage: msg("Clipboard API is unavailable while copying update command."),
-          failureMessage: msg("Failed to copy update command to the clipboard."),
-        }
-      : {
-          target: "relaunch command",
-          unavailableMessage: msg("Clipboard API is unavailable while copying relaunch command."),
-          failureMessage: msg("Failed to copy relaunch command to the clipboard."),
-        },
-    onCopy: ({ command }) => {
-      toastManager.add({
-        type: "success",
-        title: updatesInstall ? gt`Update command copied` : gt`Relaunch command copied`,
-        description: updatesInstall
-          ? gt`Run \`${{ command }}\` on ${{ serverLabel }}, then restart t3 with your usual options.`
-          : gt`Stop t3 on ${{ serverLabel }}, then relaunch with \`${{ command }}\` using the same subcommand and options. This does not update an installed t3 command.`,
-      });
-    },
-    onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: gt`Could not copy update command`,
-        description: error.message,
-      });
-    },
-  });
 
   const handleUpdate = async () => {
     if (
@@ -380,50 +345,35 @@ export function ServerUpdateAction({
     return <CrossTrackNote />;
   }
 
-  const manualCommand =
-    selfUpdate === null ? manualServerUpdateCommand(targetVersion, installation) : null;
-  const actionLabel =
-    manualCommand !== null
-      ? updatesInstall
-        ? gt`Copy update command`
-        : gt`Copy relaunch command`
-      : (label ?? gt({ context: "verb, updates the server" })`Update`);
-  const onClick =
-    manualCommand !== null
-      ? () => copyToClipboard(manualCommand, { command: manualCommand })
-      : () => void handleUpdate();
-
-  if (appearance === "icon") {
-    return (
-      <SharedTooltipTrigger
-        render={
-          <Button
-            size="icon-xs"
-            variant="ghost-muted"
-            className={className}
-            aria-label={gt`${{ action: actionLabel }} for ${{ serverLabel }}`}
-            disabled={manualCommand === null && !canUpdate}
-            onClick={onClick}
-          />
-        }
-        label={actionLabel}
-      >
-        <CircleArrowUpIcon className="size-3.5" />
-      </SharedTooltipTrigger>
-    );
-  }
-
-  return (
+  const manual = selfUpdate === null;
+  const iconOnly = appearance === "icon";
+  const actionLabel = manual
+    ? gt`Update GedCode on ${{ serverLabel }}`
+    : (label ?? gt({ context: "verb, updates the server" })`Update`);
+  const button = (
     <Button
-      size={size}
-      variant={variant}
+      size={iconOnly ? "icon-xs" : size}
+      variant={iconOnly ? "ghost-muted" : variant}
       className={className}
-      disabled={manualCommand === null && !canUpdate}
-      onClick={onClick}
+      aria-label={
+        iconOnly
+          ? manual
+            ? actionLabel
+            : gt`${{ action: actionLabel }} for ${{ serverLabel }}`
+          : undefined
+      }
+      disabled={!manual && !canUpdate}
+      onClick={manual ? undefined : () => void handleUpdate()}
+      render={
+        manual ? (
+          <a href={REMOTE_SERVER_UPDATE_GUIDE_URL} target="_blank" rel="noreferrer" />
+        ) : undefined
+      }
     >
-      {actionLabel}
+      {iconOnly ? <CircleArrowUpIcon className="size-3.5" /> : actionLabel}
     </Button>
   );
+  return iconOnly ? <SharedTooltipTrigger render={button} label={actionLabel} /> : button;
 }
 
 /** Read the host descriptor's version because the host never delivers server config. */

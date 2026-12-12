@@ -7651,40 +7651,18 @@
   "29a18fcd5f9d57b0": [["serverLabel"], " updated"],
   "4b827101f8a6eebf": ["Desktop app relaunched on ", ["version"], "."],
   "a3bb3a0a88263cca": ["Reconnected on t3@", ["version"], "."],
-  "90d7f42565532a9d": "Clipboard API is unavailable while copying update command.",
-  "a44c52a5872e5f6a": "Failed to copy update command to the clipboard.",
-  "d301890d58e8e79d": "Clipboard API is unavailable while copying relaunch command.",
-  "2bf4d5fc40e2f0fa": "Failed to copy relaunch command to the clipboard.",
   "5212684812814585": [
     "Update the T3 Code desktop apps on ",
     ["servers"],
     "? They will close and relaunch on those machines."
   ],
   "4b615738deb70c94": "Update all",
-  "fcd997c4fbc229c5": "Update command copied",
-  "8b21f11b7c0996f8": "Relaunch command copied",
-  "9aebed060b7e8b35": [
-    "Run `",
-    ["command"],
-    "` on ",
-    ["serverLabel"],
-    ", then restart t3 with your usual options."
-  ],
-  "966bdcf0e0beaf09": [
-    "Stop t3 on ",
-    ["serverLabel"],
-    ", then relaunch with `",
-    ["command"],
-    "` using the same subcommand and options. This does not update an installed t3 command."
-  ],
-  "bb3c0629dd10fa7b": "Could not copy update command",
   "1b9a7ec8537ef018": [
     "Update the T3 Code desktop app that runs the ",
     ["serverLabel"],
     "? It will close and relaunch on that machine."
   ],
   "791034d8f578b489": "Copy update command",
-  "e57d9acafee56822": "Copy relaunch command",
   "bbcecf4812943489": "Update",
   "0f653542ff9c0cae": [["action"], " for ", ["serverLabel"]],
   "f8725d62bc72896d": "Switch tracks in About → Update track",
@@ -21376,7 +21354,6 @@
     " has them."
   ],
   "95e8a42009e3e264": "This app cannot switch: its server is not connected, so its database cannot be checked.",
-  "87bfe43f232120be": ["run `", ["command"], "` there"],
   "57b3e781016d3dff": "runs a preview build",
   "c046472a4d7893f5": "change the update track on that machine",
   "a939bb5278f574b8": "switch the Mac app on that Mac",
@@ -22926,5 +22903,6 @@
   "ecb52f0adaf37909": "GedCode collects no usage data.",
   "797e1de9bb2deae5": "See your agents and import projects.",
   "055ed9c0f9770e0a": "How we handle your data. GedCode collects no usage data.",
-  "c4683ae1c522240f": "GedCode home"
+  "c4683ae1c522240f": "GedCode home",
+  "86468251595406a4": ["Update GedCode on ", ["serverLabel"]]
 }

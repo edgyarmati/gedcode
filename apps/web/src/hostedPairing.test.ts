@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   buildHostedPairingUrl,
-  hasHostedPairingRequest,
+  isHostedPairingLocation,
   readHostedPairingRequest,
 } from "./hostedPairing";
 
@@ -19,7 +19,16 @@ describe("hostedPairing", () => {
       token: "ABCD1234",
       label: "",
     });
-    expect(hasHostedPairingRequest(url)).toBe(true);
+    expect(isHostedPairingLocation(url)).toBe(true);
+  });
+
+  it("keeps hosted pairing active after the credential is removed", () => {
+    const hosted = new URL("https://app.t3.codes/pair?host=100.64.1.2:3773");
+    expect(isHostedPairingLocation(hosted)).toBe(true);
+    expect(readHostedPairingRequest(hosted)).toBeNull();
+    expect(
+      isHostedPairingLocation(new URL("https://backend.example.com/pair#token=ABCD1234")),
+    ).toBe(false);
   });
 
   it("prefers hash tokens so generated hosted links do not put credentials in search params", () => {

@@ -691,3 +691,10 @@ Backport [#54052](https://github.com/pingdotgg/t3code/pull/54052),
 here, MCP worktree handoffs honor the repository hook policy, and a failed empty-worktree
 launch blocks follow-up messages from running in the project checkout. The failed-turn
 regression uses this base's server test harness.
+
+## 2026-12-12 — First-time pairing on older Linux servers
+
+Issue #110's Add Environment and hosted pairing flows show the GedCode update guide when a host
+requires a manual update. A Chromium run against the dev app confirmed both links with a protocol-1
+host descriptor. Each attempt fetched only the descriptor, including a retry on the hosted page
+after the one-time token had been cleared from the URL.

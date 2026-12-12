@@ -54,10 +54,12 @@ Push a tag `vX.Y.Z`, or `vX.Y.Z-nightly.YYYYMMDD.N` for a nightly (or run **Ged 
 Actions tab with a version). Any other version is refused, since it would land in the stable feed.
 The workflow builds the Apple Silicon DMG and zip, checks that the app can update itself and still
 carries GedCode's bundle identity, generates and verifies the feed, publishes the version release,
-and only then replaces the feed on `sparkle-feed`. A failed run can be rerun; it reuses the release.
+and only then advances the feed on `sparkle-feed`. A retry reuses the versioned release assets and
+leaves the live appcast in place if it already advertises the same version or a newer one. Published
+macOS archives establish the minimum version for each track if a feed upload is interrupted.
 
-Only Apple Silicon is built. The feed carries exactly one archive, so an Intel build would need its
-own feed or a universal build.
+The feed carries one Apple Silicon desktop archive. An Intel build would need its own feed or a
+universal build.
 
 After an upstream sync adds workflow files, pause repository Actions before pushing `main` so
 new deployment and issue-automation workflows cannot run. Once GitHub registers them, disable

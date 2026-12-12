@@ -24,6 +24,7 @@ import {
   readPosixLauncherTarget,
   resolveLauncherPath,
 } from "../cloud/pinnedRuntime.ts";
+import { LINUX_RUNTIME_SIGNATURE_MARKER } from "../ged/linuxReleaseSignature.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
@@ -70,6 +71,31 @@ it.effect("authenticates each release page until the requested channel is found"
     );
     assert.equal(version, "1.2.3");
     assert.deepStrictEqual(pages, ["1", "2"]);
+  }),
+);
+
+it.effect("selects a stable release only when it lists the signed archive for Linux", () =>
+  Effect.gen(function* () {
+    const assets = (archive: string) =>
+      [archive, "SHA256SUMS", "SHA256SUMS.sig"].map((name) => ({ name }));
+    const httpClient = HttpClient.make((request) =>
+      Effect.succeed(
+        HttpClientResponse.fromWeb(
+          request,
+          Response.json([
+            { tag_name: "v1.2.6", assets: assets("t3-1.2.6-linux-x64.tar.gz"), prerelease: true },
+            { tag_name: "v1.2.5", assets: assets("t3-1.2.5-linux-arm64.tar.gz") },
+            { tag_name: "v1.2.4", assets: assets("t3-1.2.4-linux-x64.tar.gz").slice(0, 2) },
+            { tag_name: "v1.2.3", assets: assets("t3-1.2.3-linux-x64.tar.gz") },
+          ]),
+        ),
+      ),
+    );
+    const version = yield* resolveNewestVersion("stable", undefined, undefined, "linux-x64").pipe(
+      Effect.provideService(HostProcess.Environment, {}),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+    );
+    assert.equal(version, "1.2.3");
   }),
 );
 
@@ -199,37 +225,49 @@ it.layer(NodeServices.layer)("t3 update under a managed policy", (it) => {
 });
 
 it.layer(NodeServices.layer)("t3 update launcher", (it) => {
-  it.effect("replaces a legacy symlink with a script that execs the new version", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
-      const oldExe = path.join(root, "runtime/versions/1.0.0/t3");
-      const newExe = path.join(root, "runtime/versions/2.0.0/t3");
-      const launcher = path.join(root, "bin/t3");
-      for (const file of [oldExe, newExe]) {
-        yield* fs.makeDirectory(path.dirname(file), { recursive: true });
-        yield* fs.writeFileString(file, "");
-      }
-      yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
-      yield* fs.symlink(oldExe, launcher);
-      const script = path.join(root, "bin/t3-script");
-      yield* fs.writeFileString(script, posixLauncherScript(oldExe), { mode: 0o755 });
-      yield* fs.writeFileString(path.join(root, "runtime/launchers"), `${script}\n`);
+  it.effect.each(["launcher", "archive alias"] as const)(
+    "repoints only external launchers when invoked by %s",
+    (invocation) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
+        const oldExe = path.join(root, "runtime/versions/1.0.0/t3");
+        const newExe = path.join(root, "runtime/versions/2.0.0/t3");
+        const launcher = path.join(root, "bin/t3");
+        for (const file of [oldExe, newExe]) {
+          yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+          yield* fs.writeFileString(file, "");
+        }
+        yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
+        yield* fs.symlink(oldExe, launcher);
+        const archiveAlias = path.join(path.dirname(oldExe), "gedcode");
+        yield* fs.symlink("t3", archiveAlias);
+        const script = path.join(root, "bin/t3-script");
+        yield* fs.writeFileString(script, posixLauncherScript(oldExe), { mode: 0o755 });
+        yield* fs.writeFileString(path.join(root, "runtime/launchers"), `${script}\n`);
 
-      const repointed = yield* repointLauncher({
-        launchedAs: launcher,
-        baseDir: root,
-        targetEntryPath: newExe,
-      });
+        const repointed = yield* repointLauncher({
+          launchedAs: invocation === "launcher" ? launcher : archiveAlias,
+          baseDir: root,
+          targetEntryPath: newExe,
+        }).pipe(
+          Effect.provideService(HostProcess.Environment, {
+            PATH: `${path.dirname(oldExe)}:${path.dirname(launcher)}`,
+          }),
+        );
 
-      assert.deepStrictEqual(Option.getOrUndefined(repointed), launcher);
-      for (const file of [launcher, script]) {
-        assert.equal(yield* fs.readFileString(file), posixLauncherScript(newExe));
-      }
-      // Replaced, not written through.
-      assert.equal(yield* fs.readFileString(oldExe), "");
-    }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
+        assert.deepStrictEqual(
+          Option.getOrUndefined(repointed),
+          invocation === "launcher" ? launcher : script,
+        );
+        assert.equal(yield* fs.readFileString(script), posixLauncherScript(newExe));
+        assert.equal(yield* fs.readLink(archiveAlias), "t3");
+        if (invocation === "launcher")
+          assert.equal(yield* fs.readFileString(launcher), posixLauncherScript(newExe));
+        // Replaced, not written through.
+        assert.equal(yield* fs.readFileString(oldExe), "");
+      }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
   );
 
   it.effect("repoints a recorded Windows launcher outside PATH", () =>
@@ -547,6 +585,7 @@ it.layer(NodeServices.layer)("t3 update checks the database before switching", (
       yield* fs.makeDirectory(runtime.versionDir, { recursive: true });
       yield* fs.writeFileString(runtime.entryPath, "");
       yield* fs.writeFileString(runtime.sentinelPath, `${targetVersion}\n`);
+      yield* fs.writeFileString(path.join(runtime.versionDir, LINUX_RUNTIME_SIGNATURE_MARKER), "");
       const service = Layer.mock(BootService.BootService, {
         status: Effect.succeed<BootService.BootServiceStatus>({
           supported: true,

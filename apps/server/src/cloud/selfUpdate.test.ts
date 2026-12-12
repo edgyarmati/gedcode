@@ -14,16 +14,24 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 import * as DesktopAppUpdate from "../desktopUpdate/DesktopAppUpdate.ts";
+import { signTestLinuxReleaseChecksums } from "../ged/linuxReleaseSignature.testkit.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { BOOT_SERVICE_PLIST_FILE } from "./bootService.ts";
 import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 import * as ServerSelfUpdate from "./selfUpdate.ts";
+
+vi.mock(import("../ged/linuxReleaseSignature.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  GED_LINUX_RELEASE_SIGNING_PUBLIC_KEY: (await import("../ged/linuxReleaseSignature.testkit.ts"))
+    .testLinuxReleasePublicKey,
+}));
 
 interface HarnessOptions {
   readonly mode?: "web" | "desktop";
@@ -45,14 +53,16 @@ const releaseHttpClient = (order: string[], urls: string[], beforeDownload?: Eff
   HttpClient.make((request) =>
     Effect.gen(function* () {
       urls.push(request.url);
-      if (request.url.endsWith("/SHA256SUMS")) {
+      const isSignature = request.url.endsWith("/SHA256SUMS.sig");
+      if (isSignature || request.url.endsWith("/SHA256SUMS")) {
         const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", archiveBytes));
         const hex = Array.from(new Uint8Array(digest), (byte) =>
           byte.toString(16).padStart(2, "0"),
         ).join("");
+        const checksums = `${hex}  t3-1.1.0-linux-x64.tar.gz\n`;
         return HttpClientResponse.fromWeb(
           request,
-          new Response(`${hex}  t3-1.1.0-linux-x64.tar.gz\n`),
+          new Response(isSignature ? signTestLinuxReleaseChecksums(checksums) : checksums),
         );
       }
       if (beforeDownload) yield* beforeDownload;
@@ -221,29 +231,41 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       }),
   );
 
-  it.effect("refuses an unavailable release before preflight or restart", () =>
-    Effect.gen(function* () {
-      const urls: string[] = [];
-      const { selfUpdate, order, baseDir } = yield* makeHarness({
-        httpClient: HttpClient.make((request) =>
-          Effect.sync(() => {
+  it.effect.each(["SHA256SUMS", "SHA256SUMS.sig"])(
+    "gives host update guidance when %s is unavailable",
+    (asset) =>
+      Effect.gen(function* () {
+        const urls: string[] = [];
+        const availableAssets = releaseHttpClient([], []);
+        const { selfUpdate, order, baseDir } = yield* makeHarness({
+          httpClient: HttpClient.make((request) => {
             urls.push(request.url);
-            return HttpClientResponse.fromWeb(request, new Response(null, { status: 404 }));
+            return request.url.endsWith(`/${asset}`)
+              ? Effect.succeed(
+                  HttpClientResponse.fromWeb(request, new Response(null, { status: 404 })),
+                )
+              : availableAssets.execute(request);
           }),
-        ),
-      });
-      expect(yield* selfUpdate.update(gedUpdate).pipe(Effect.result)).toMatchObject({
-        _tag: "Failure",
-        failure: { reason: expect.stringContaining("HTTP 404") },
-      });
-      expect(urls).toEqual([
-        "https://github.com/edgyarmati/gedcode/releases/download/v1.1.0/SHA256SUMS",
-      ]);
-      expect(order).toEqual([]);
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      expect(yield* fs.exists(path.join(baseDir, "runtime", "versions", "1.1.0"))).toBe(false);
-    }),
+        });
+        expect(yield* selfUpdate.update(gedUpdate).pipe(Effect.result)).toMatchObject({
+          _tag: "Failure",
+          failure: {
+            reason: expect.stringContaining(
+              "Choose a stable release with an archive and signed checksums",
+            ),
+          },
+        });
+        expect(urls).toEqual([
+          "https://github.com/edgyarmati/gedcode/releases/download/v1.1.0/SHA256SUMS",
+          ...(asset === "SHA256SUMS.sig"
+            ? ["https://github.com/edgyarmati/gedcode/releases/download/v1.1.0/SHA256SUMS.sig"]
+            : []),
+        ]);
+        expect(order).toEqual([]);
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        expect(yield* fs.exists(path.join(baseDir, "runtime", "versions", "1.1.0"))).toBe(false);
+      }),
   );
 
   it.effect.each([{ asset: "checksums", status: 504 }])(
@@ -356,7 +378,9 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       expect(
         (yield* selfUpdate.update({ ...gedUpdate, targetVersion: "1.2.0" }).pipe(Effect.flip))
           .reason,
-      ).toBe("Example Corp's update mirror has no t3@1.2.0 for this machine.");
+      ).toContain(
+        "Example Corp's update mirror has no signed Linux CLI archive for GedCode 1.2.0.",
+      );
       expect((yield* selfUpdate.update(gedUpdate)).updateId).toBe("launcher-id");
       // The release comes from the policy's mirror, not GitHub.
       expect(urls.length).toBeGreaterThan(0);

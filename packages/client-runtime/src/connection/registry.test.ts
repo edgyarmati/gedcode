@@ -1002,83 +1002,92 @@ describe("EnvironmentRegistry", () => {
   );
 
   it.effect.each([
-    { outcome: "connects after a server update", compatible: true, relayFirst: false },
-    { outcome: "blocks again if still incompatible", compatible: false, relayFirst: false },
-  ])("retrying an unsupported saved URL $outcome", ({ compatible, relayFirst }) =>
-    Effect.gen(function* () {
-      const environmentId = BEARER_TARGET.environmentId;
-      const error = new ConnectionBlockedError({
-        reason: "unsupported",
-        detail: "Update the server to use this client.",
-        serverUpdateRequired: true,
-      });
-      const relay = new RelayConnectionTarget({
-        environmentId,
-        label: "Relay route",
-      });
-      const attempts = yield* Ref.make(0);
-      const retryStarted = yield* Deferred.make<void>();
-      const retryResult = yield* Deferred.make<ConnectionBlockedError | undefined>();
-      const harness = yield* makeHarness(
-        relayFirst ? [relay, BEARER_TARGET] : [BEARER_TARGET],
-        [BEARER_PROFILE],
-        [[BEARER_TARGET.connectionId, BEARER_CREDENTIAL]],
-        {
-          beforePrepareRoute: () =>
-            Effect.gen(function* () {
-              if ((yield* Ref.updateAndGet(attempts, (count) => count + 1)) === 1) return error;
-              yield* Deferred.succeed(retryStarted, undefined);
-              return yield* Deferred.await(retryResult);
-            }),
-        },
-      );
-      yield* Effect.gen(function* () {
-        const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-        yield* registry.start;
-        const awaitUnsupported = SubscriptionRef.changes(registry.entries).pipe(
-          Stream.filter((entries) => entries.get(environmentId)?.unsupportedReason !== undefined),
-          Stream.take(1),
-          Stream.runDrain,
-        );
-        yield* awaitUnsupported;
-        expect((yield* Ref.get(harness.storedDisabled)).has(environmentId)).toBe(false);
-        expect((yield* SubscriptionRef.get(registry.entries)).get(environmentId)).toMatchObject({
-          target: relayFirst ? relay : BEARER_TARGET,
-          enabled: true,
-          unsupportedReason: error.message,
-          serverUpdateRequired: true,
+    { outcome: "connects after a server update", compatible: true, serverUpdateRequired: true },
+    {
+      outcome: "blocks again if still incompatible",
+      compatible: false,
+      serverUpdateRequired: true,
+    },
+    {
+      outcome: "keeps manual update guidance if still incompatible",
+      compatible: false,
+      serverUpdateRequired: "manual",
+    },
+  ] as const)(
+    "retrying an unsupported saved URL $outcome",
+    ({ compatible, serverUpdateRequired }) =>
+      Effect.gen(function* () {
+        const environmentId = BEARER_TARGET.environmentId;
+        const error = new ConnectionBlockedError({
+          reason: "unsupported",
+          detail: "Update the server to use this client.",
+          serverUpdateRequired,
         });
-        expect(yield* Ref.get(attempts)).toBe(1);
-
-        yield* registry.setEnabled(environmentId, true);
-        yield* Deferred.await(retryStarted);
-        const retrying = (yield* SubscriptionRef.get(registry.entries)).get(environmentId);
-        expect(retrying?.enabled).toBe(true);
-        expect(retrying?.unsupportedReason).toBeUndefined();
-        expect(retrying?.serverUpdateRequired).toBeUndefined();
-        expect((yield* Ref.get(harness.storedDisabled)).has(environmentId)).toBe(false);
-
-        yield* Deferred.succeed(retryResult, compatible ? undefined : error);
-        if (compatible) {
-          yield* awaitConnectionState(
-            registry,
-            environmentId,
-            (state) => state.phase === "connected",
+        const attempts = yield* Ref.make(0);
+        const retryStarted = yield* Deferred.make<void>();
+        const retryResult = yield* Deferred.make<ConnectionBlockedError | undefined>();
+        const harness = yield* makeHarness(
+          [BEARER_TARGET],
+          [BEARER_PROFILE],
+          [[BEARER_TARGET.connectionId, BEARER_CREDENTIAL]],
+          {
+            beforePrepareRoute: () =>
+              Effect.gen(function* () {
+                if ((yield* Ref.updateAndGet(attempts, (count) => count + 1)) === 1) return error;
+                yield* Deferred.succeed(retryStarted, undefined);
+                return yield* Deferred.await(retryResult);
+              }),
+          },
+        );
+        yield* Effect.gen(function* () {
+          const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+          yield* registry.start;
+          const awaitUnsupported = SubscriptionRef.changes(registry.entries).pipe(
+            Stream.filter((entries) => entries.get(environmentId)?.unsupportedReason !== undefined),
+            Stream.take(1),
+            Stream.runDrain,
           );
-          expect(yield* Ref.get(harness.sessions)).toHaveLength(1);
-        } else {
           yield* awaitUnsupported;
+          expect((yield* Ref.get(harness.storedDisabled)).has(environmentId)).toBe(false);
           expect((yield* SubscriptionRef.get(registry.entries)).get(environmentId)).toMatchObject({
+            target: BEARER_TARGET,
             enabled: true,
             unsupportedReason: error.message,
-            serverUpdateRequired: true,
+            serverUpdateRequired,
           });
+          expect(yield* Ref.get(attempts)).toBe(1);
+
+          yield* registry.setEnabled(environmentId, true);
+          yield* Deferred.await(retryStarted);
+          const retrying = (yield* SubscriptionRef.get(registry.entries)).get(environmentId);
+          expect(retrying?.enabled).toBe(true);
+          expect(retrying?.unsupportedReason).toBeUndefined();
+          expect(retrying?.serverUpdateRequired).toBeUndefined();
           expect((yield* Ref.get(harness.storedDisabled)).has(environmentId)).toBe(false);
-          expect(yield* Ref.get(harness.sessions)).toHaveLength(0);
-        }
-        expect(yield* Ref.get(attempts)).toBe(2);
-      }).pipe(Effect.provide(harness.layer));
-    }),
+
+          yield* Deferred.succeed(retryResult, compatible ? undefined : error);
+          if (compatible) {
+            yield* awaitConnectionState(
+              registry,
+              environmentId,
+              (state) => state.phase === "connected",
+            );
+            expect(yield* Ref.get(harness.sessions)).toHaveLength(1);
+          } else {
+            yield* awaitUnsupported;
+            expect((yield* SubscriptionRef.get(registry.entries)).get(environmentId)).toMatchObject(
+              {
+                enabled: true,
+                unsupportedReason: error.message,
+                serverUpdateRequired,
+              },
+            );
+            expect((yield* Ref.get(harness.storedDisabled)).has(environmentId)).toBe(false);
+            expect(yield* Ref.get(harness.sessions)).toHaveLength(0);
+          }
+          expect(yield* Ref.get(attempts)).toBe(2);
+        }).pipe(Effect.provide(harness.layer));
+      }),
   );
 
   it.effect("switching an environment off disconnects it and persists the flag", () =>

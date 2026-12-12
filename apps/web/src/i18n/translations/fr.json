@@ -7837,40 +7837,18 @@
   "29a18fcd5f9d57b0": [["serverLabel"], " mis à jour"],
   "4b827101f8a6eebf": ["App desktop relancée en version ", ["version"], "."],
   "a3bb3a0a88263cca": ["Reconnecté sur t3@", ["version"], "."],
-  "90d7f42565532a9d": "L’API Presse-papiers n’est pas disponible pour copier la commande de mise à jour.",
-  "a44c52a5872e5f6a": "Impossible de copier la commande de mise à jour dans le presse-papiers.",
-  "d301890d58e8e79d": "L’API Presse-papiers n’est pas disponible pour copier la commande de relance.",
-  "2bf4d5fc40e2f0fa": "Impossible de copier la commande de relance dans le presse-papiers.",
   "5212684812814585": [
     "Mettre à jour les apps desktop T3 Code sur ",
     ["servers"],
     " ? Elles vont se fermer et se relancer sur ces machines."
   ],
   "4b615738deb70c94": "Tout mettre à jour",
-  "fcd997c4fbc229c5": "Commande de mise à jour copiée",
-  "8b21f11b7c0996f8": "Commande de relance copiée",
-  "9aebed060b7e8b35": [
-    "Exécutez `",
-    ["command"],
-    "` sur ",
-    ["serverLabel"],
-    ", puis redémarrez t3 avec vos options habituelles."
-  ],
-  "966bdcf0e0beaf09": [
-    "Arrêtez t3 sur ",
-    ["serverLabel"],
-    ", puis relancez-le avec `",
-    ["command"],
-    "` en utilisant la même sous-commande et les mêmes options. Cela ne met pas à jour une commande t3 installée."
-  ],
-  "bb3c0629dd10fa7b": "Impossible de copier la commande de mise à jour",
   "1b9a7ec8537ef018": [
     "Mettre à jour l’app desktop T3 Code qui fait tourner ",
     ["serverLabel"],
     " ? Elle va se fermer et se relancer sur cette machine."
   ],
   "791034d8f578b489": "Copier la commande de mise à jour",
-  "e57d9acafee56822": "Copier la commande de relance",
   "bbcecf4812943489": "Mettre à jour",
   "0f653542ff9c0cae": [["action"], " pour ", ["serverLabel"]],
   "f8725d62bc72896d": "Changez de canal dans À propos → Canal de mise à jour",
@@ -21763,7 +21741,6 @@
     " les prenne en charge."
   ],
   "95e8a42009e3e264": "Cette app ne peut pas basculer : son serveur n’est pas connecté, sa base de données ne peut donc pas être vérifiée.",
-  "87bfe43f232120be": ["lancez `", ["command"], "` sur cette machine"],
   "57b3e781016d3dff": "exécute un build preview",
   "c046472a4d7893f5": "changez le canal de mise à jour sur cette machine",
   "a939bb5278f574b8": "changez l’app Mac sur ce Mac",
@@ -23327,5 +23304,6 @@
   "ecb52f0adaf37909": "GedCode ne collecte aucune donnée d’utilisation.",
   "797e1de9bb2deae5": "Consultez vos agents et importez vos projets.",
   "055ed9c0f9770e0a": "Comment nous traitons vos données. GedCode ne collecte aucune donnée d’utilisation.",
-  "c4683ae1c522240f": "Accueil GedCode"
+  "c4683ae1c522240f": "Accueil GedCode",
+  "86468251595406a4": ["Mettre à jour GedCode sur ", ["serverLabel"]]
 }

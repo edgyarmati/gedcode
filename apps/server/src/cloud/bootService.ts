@@ -17,6 +17,8 @@ import * as Schema from "effect/Schema";
 
 import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import { managedUpdateMirror } from "../policy/managedUpdates.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServiceSelectionLock } from "./serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
@@ -28,7 +30,9 @@ import {
 } from "../serviceLauncher.ts";
 import {
   ensurePinnedRuntimeInstalled,
+  isUnpublishedRelease,
   launcherOwnsVersionsDir,
+  missingSignedLinuxReleaseMessage,
   pinnedRuntimeCommand,
   pinnedRuntimePaths,
   pinnedRuntimeVersionsDir,
@@ -659,6 +663,19 @@ export class BootServiceInstallError extends Schema.TaggedError<BootServiceInsta
   }
 }
 
+class BootServiceReleaseUnavailableError extends Schema.TaggedError<BootServiceReleaseUnavailableError>()(
+  "BootServiceReleaseUnavailableError",
+  { reason: Schema.String, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return this.reason;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
+
 const BootServiceProblem = Schema.Literals([
   "user-manager-unavailable",
   "linger-unavailable",
@@ -764,6 +781,7 @@ export type BootServiceError =
   | BootServiceOtherBaseDirError
   | BootServiceCommandError
   | BootServiceInstallError
+  | BootServiceReleaseUnavailableError
   | BootServicePrerequisiteError
   | BootServiceUpdatePendingError
   | BootServiceDowngradeRefusedError;
@@ -823,9 +841,14 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const arch = yield* HostProcess.Architecture;
   const uid = yield* HostProcess.UserId;
   const httpClient = yield* HttpClient.HttpClient;
-  const releaseBaseUrl = Option.getOrUndefined(
-    yield* Config.String(CLI_RELEASE_BASE_URL_ENV).pipe(Config.option),
-  );
+  const policy = yield* ManagedPolicy.ManagedPolicy;
+  const mirror = platform === "linux" ? managedUpdateMirror(policy.document) : undefined;
+  const releaseBaseUrl =
+    mirror?.feedUrl ??
+    (Option.getOrUndefined(
+      yield* Config.String(CLI_RELEASE_BASE_URL_ENV).pipe(Config.option),
+    )?.trim() ||
+      undefined);
   const homeDir = yield* Config.String(platform === "win32" ? "USERPROFILE" : "HOME").pipe(
     Config.withDefault(""),
   );
@@ -1359,6 +1382,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       platform,
       arch,
       releaseBaseUrl,
+      requirePublishedRelease: platform === "linux" && releaseBaseUrl !== undefined,
       validate: (runtime) =>
         runner
           .run({
@@ -1389,8 +1413,14 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
             }),
           ),
     }).pipe(
-      Effect.mapError((error) =>
-        error._tag === "PinnedRuntimeInstallError"
+      Effect.mapError((error) => {
+        if (platform === "linux" && isUnpublishedRelease(error)) {
+          return new BootServiceReleaseUnavailableError({
+            reason: missingSignedLinuxReleaseMessage(input.cliVersion, mirror?.organization),
+            cause: error,
+          });
+        }
+        return error._tag === "PinnedRuntimeInstallError"
           ? new BootServiceCommandError({
               step: error.step,
               exitCode: error.exitCode,
@@ -1398,8 +1428,8 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
               stderrLength: error.stderrLength,
               cause: error,
             })
-          : new BootServiceInstallError({ cause: error }),
-      ),
+          : new BootServiceInstallError({ cause: error });
+      }),
     );
     const installed = yield* fs
       .exists(unitPath)

@@ -1,11 +1,14 @@
 import { Atom, AsyncResult } from "effect/reactivity";
+import { ConnectionBlockedError } from "@t3tools/client-runtime/connection";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+import * as Cause from "effect/Cause";
 import { useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render, stubGlobal } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
+import type { ManualHostUpdateError } from "../RemoteServerUpdateGuideLink";
 
 const mocks = vi.hoisted(() => ({
   connectSshEnvironment: vi.fn<(input: unknown) => Promise<AtomCommandResult<void, Error>>>(
@@ -50,7 +53,7 @@ import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 
 function Owner({ prefill = null }: { readonly prefill?: AddEnvironmentPrefill | null }) {
   const [open, setOpen] = useState(prefill !== null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | ManualHostUpdateError | null>(null);
   return (
     <AppAtomRegistryProvider>
       <AddEnvironmentDialog
@@ -90,6 +93,46 @@ async function expectDefaultModeAfterReopen() {
 }
 
 describe("AddEnvironmentDialog", () => {
+  it("offers the host update guide for a manual update error and clears it on a different failure", async () => {
+    using _bridge = setup();
+    const detail = "This client requires a newer server. Update T3 Code on Homelab to connect.";
+    mocks.connectPairing
+      .mockResolvedValueOnce(
+        AsyncResult.failure(
+          Cause.fail(
+            new ConnectionBlockedError({
+              reason: "unsupported",
+              detail,
+              serverUpdateRequired: "manual",
+            }),
+          ),
+        ),
+      )
+      .mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error(detail))));
+    await using screen = await render(<Owner />);
+
+    await screen.getByRole("button", { name: "Add environment" }).click();
+    const dialog = page.getByRole("dialog");
+    await userEvent.fill(dialog.getByPlaceholder("backend.example.com"), "homelab.example.test");
+    await userEvent.fill(dialog.getByPlaceholder("PAIRCODE"), "PAIRCODE");
+    const submit = dialog.getByRole("button", { name: "Add environment" });
+    await submit.click();
+
+    const error = dialog.getByRole("alert");
+    const guide = error.getByRole("link", { name: "View instructions" });
+    await expect.element(error).toHaveTextContent(`${detail} View instructions`);
+    await expect
+      .element(guide)
+      .toHaveAttribute(
+        "href",
+        "https://github.com/edgyarmati/gedcode/blob/main/docs/ged/user/remote-access.md#update-a-linux-server",
+      );
+
+    await submit.click();
+    await expect.element(error).toHaveTextContent(detail);
+    await expect.element(guide).not.toBeInTheDocument();
+  });
+
   it("pairs with a machine chosen elsewhere only if it answers as that machine", async () => {
     using _bridge = setup();
     const vm = EnvironmentId.make("vm");

@@ -2,12 +2,16 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   CLI_RELEASE_BASE_URL_ENV,
   CLI_RELEASE_CHANNELS,
+  CLI_RELEASE_CHECKSUMS_FILE,
   CLI_RELEASES_PAGE_URL,
+  cliArchiveFileName,
+  cliArchivePlatformKey,
   cliReleaseIndexPageUrl,
   cliReleaseChannelOf,
   newestCliReleaseVersion,
   releaseAssetUrl,
   updateFeedFileName,
+  type CliArchivePlatformKey,
   type CliReleaseChannel,
 } from "@t3tools/shared/cliRelease";
 import * as Console from "effect/Console";
@@ -35,6 +39,7 @@ import {
   generatedWindowsShimTarget,
   launcherOwnsVersionsDir,
   isUnpublishedRelease,
+  missingSignedLinuxReleaseMessage,
   pinnedRuntimePaths,
   PinnedRuntimeInstallError,
   PinnedRuntimePreflightBlockedError,
@@ -52,6 +57,7 @@ import {
   SERVICE_LAUNCHER_PROTOCOL,
 } from "../cloud/serviceProtocol.ts";
 import { runStagedServicePreflight } from "../cloud/servicePreflight.ts";
+import { CLI_RELEASE_CHECKSUMS_SIGNATURE_FILE } from "../ged/linuxReleaseSignature.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { managedUpdateMirror, managedUpdateRefusal } from "../policy/managedUpdates.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -74,6 +80,8 @@ const ReleaseIndex = Schema.Array(
   Schema.Struct({
     tag_name: Schema.String,
     draft: Schema.optional(Schema.Boolean),
+    prerelease: Schema.optional(Schema.Boolean),
+    assets: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String }))),
   }),
 );
 const decodeReleaseIndex = Schema.decodeUnknownEffect(Schema.fromJsonString(ReleaseIndex));
@@ -114,6 +122,7 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
   channel: CliReleaseChannel,
   explicitGithubToken?: string | undefined,
   retryCommand?: string | undefined,
+  linuxArchive?: CliArchivePlatformKey | undefined,
 ) {
   const httpClient = yield* HttpClient.HttpClient;
   const environment = yield* HostProcess.Environment;
@@ -153,11 +162,29 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
         () => new CliUpdateError({ reason: "The t3 release index had an unexpected shape." }),
       ),
     );
-    const version = newestCliReleaseVersion(releases, channel, {
+    const available =
+      linuxArchive === undefined
+        ? releases
+        : releases.filter((release) => {
+            if (release.prerelease || channel !== "stable") return false;
+            const assets = new Set(release.assets?.map(({ name }) => name));
+            const fileName = cliArchiveFileName(release.tag_name.slice(1), linuxArchive);
+            return (
+              assets.has(fileName) &&
+              assets.has(CLI_RELEASE_CHECKSUMS_FILE) &&
+              assets.has(CLI_RELEASE_CHECKSUMS_SIGNATURE_FILE)
+            );
+          });
+    const version = newestCliReleaseVersion(available, channel, {
       includeDrafts: channel === "preview" && githubToken !== undefined,
     });
     if (version !== undefined) return version;
     if (releases.length === 0) break;
+  }
+  if (linuxArchive !== undefined) {
+    return yield* new CliUpdateError({
+      reason: `No published signed GedCode ${channel} CLI release was found for ${linuxArchive}.`,
+    });
   }
   if (channel === "preview") {
     const command = retryCommand ?? buildAuthenticatedUpdateCommand({ channel: "preview" });
@@ -488,7 +515,12 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     input.requestedVersion !== undefined
       ? Effect.succeed(input.requestedVersion)
       : mirror === undefined
-        ? resolveNewestVersion(channel, githubToken, retryCommand)
+        ? resolveNewestVersion(
+            channel,
+            githubToken,
+            retryCommand,
+            platform === "linux" ? cliArchivePlatformKey(platform, arch) : undefined,
+          )
         : resolveMirrorVersion(mirror, channel)
   ).pipe(Effect.ensuring(Effect.sync(progress.finish)));
   const targetChannel = cliReleaseChannelOf(targetVersion);
@@ -606,7 +638,8 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     arch,
     releaseBaseUrl,
     githubToken: releaseBaseUrl === undefined ? githubToken : undefined,
-    requirePublishedRelease: mirror !== undefined,
+    requirePublishedRelease:
+      mirror !== undefined || (platform === "linux" && releaseBaseUrl !== undefined),
     validate: (runtime) =>
       runStagedServicePreflight({
         runner,
@@ -655,6 +688,13 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
         ),
     ),
     Effect.catchIf(isUnpublishedRelease, () => {
+      if (platform === "linux") {
+        return Effect.fail(
+          new CliUpdateError({
+            reason: missingSignedLinuxReleaseMessage(targetVersion, mirror?.organization),
+          }),
+        );
+      }
       if (mirror !== undefined) {
         return Effect.fail(
           new CliUpdateError({
