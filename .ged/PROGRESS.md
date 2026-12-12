@@ -676,6 +676,22 @@ Ged CI passed on `445c1a6aa2`, and Ged Release run `48445521542` published the 0
 DMG and ZIP. Sparkle verified the archive and feed signatures, and the stable appcast points at
 the published ZIP. The GitHub release includes the tagged notes and the changelog since 0.7.0.
 
+## 2026-12-11 — Serialize Git pulls in the same checkout
+
+Backported [T3 Code #52950](https://github.com/pingdotgg/t3code/pull/52950) for GedCode 0.8.2.
+Manual Pull and both automatic pull paths use the existing checkout lease. Automatic pull
+rechecks eligibility after waiting so a checkout that changed in the meantime can be skipped.
+
+## 2026-12-12 — Backport checkpoint and worktree fixes
+
+Backport [#54052](https://github.com/pingdotgg/t3code/pull/54052),
+[#53385](https://github.com/pingdotgg/t3code/pull/53385), and
+[#53369](https://github.com/pingdotgg/t3code/pull/53369) from the published nightly
+`64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff`. Failed turns keep their checkpoint for Edit from
+here, MCP worktree handoffs honor the repository hook policy, and a failed empty-worktree
+launch blocks follow-up messages from running in the project checkout. The failed-turn
+regression uses this base's server test harness.
+
 ## 2026-12-12 — First-time pairing on older Linux servers
 
 Issue #110's Add Environment and hosted pairing flows show the GedCode update guide when a host

@@ -31,6 +31,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import type * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
@@ -480,8 +481,10 @@ describe("t3_worktree_handoff", () => {
     });
   });
 
-  it.effect("skips the setup script when the handoff lacks project command permission", () => {
+  it.effect("disables repository hooks and setup scripts below Full access", () => {
+    const observeHooks = vi.fn<(policy: GitVcsDriver.RepositoryHooksPolicy) => void>();
     const harness = makeHarness({
+      createWorktreeGate: Effect.map(GitVcsDriver.RepositoryHooks, observeHooks),
       thread: {
         linkOrigin: {
           sessionId: "mcp-session:linked",
@@ -492,6 +495,7 @@ describe("t3_worktree_handoff", () => {
     });
     return Effect.gen(function* () {
       const result = yield* runHandoff(harness, { branch: "feature/linked" });
+      expect(observeHooks).toHaveBeenCalledExactlyOnceWith({ _tag: "none" });
       expect(result.setupScript).toEqual({ status: "skipped" });
       expect(harness.runForThread).not.toHaveBeenCalled();
     });

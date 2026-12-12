@@ -1,3 +1,4 @@
+import { isIntermediateCheckpointBaseline, isProviderHandoffPredecessor } from "@t3tools/contracts";
 import type {
   CheckpointId,
   CheckpointRef,
@@ -9,6 +10,7 @@ import type {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
+import type { ThreadStructure } from "./models.ts";
 import {
   repositoryCheckpointScopeIds,
   deriveTurnRepositoryChanges,
@@ -17,14 +19,15 @@ import {
 
 export function findRevertCheckpoint(
   projection:
-    | Pick<OrchestrationV2ThreadProjection, "checkpoints" | "checkpointScopes">
+    | (Pick<ThreadStructure, "checkpoints" | "checkpointScopes"> &
+        Partial<Pick<ThreadStructure, "thread" | "providerThreads" | "runs">>)
     | null
     | undefined,
   turnCount: number | undefined,
 ) {
   if (projection == null || turnCount === undefined) return undefined;
   const repositories = repositoryCheckpointScopeIds(projection.checkpointScopes);
-  return projection.checkpoints.findLast(
+  const checkpoint = projection.checkpoints.findLast(
     (checkpoint) =>
       !repositories.has(checkpoint.scopeId) &&
       checkpoint.status !== "stale" &&
@@ -33,6 +36,25 @@ export function findRevertCheckpoint(
           checkpoint.ordinalWithinScope === turnCount &&
           (turnCount === 0 || checkpoint.conversationOnly === true))),
   );
+  if (checkpoint === undefined || turnCount === 0) return checkpoint;
+  const active = projection.providerThreads?.find(
+    (thread) => thread.id === projection.thread?.activeProviderThreadId,
+  );
+  if (active?.firstRunOrdinal !== turnCount + 1) return checkpoint;
+  const source = projection.runs?.find((run) => run.ordinal === turnCount);
+  if (!isProviderHandoffPredecessor(active, source)) return checkpoint;
+  // The destination owns the baseline only when the failed source had no capture.
+  if (isIntermediateCheckpointBaseline(checkpoint)) {
+    const destination = projection.runs?.find((run) => run.ordinal === active.firstRunOrdinal);
+    return source.checkpointId === null && destination?.rootNodeId === checkpoint.nodeId
+      ? checkpoint
+      : undefined;
+  }
+  return source.id === checkpoint.runId &&
+    source.checkpointId === checkpoint.id &&
+    source.rootNodeId === checkpoint.nodeId
+    ? { ...checkpoint, conversationOnly: true as const }
+    : undefined;
 }
 
 export interface ThreadCheckpointSummary {

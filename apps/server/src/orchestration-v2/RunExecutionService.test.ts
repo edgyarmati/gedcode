@@ -2629,6 +2629,21 @@ it.effect.each([
     }),
 );
 
+it.effect("enqueues checkpoint capture when the provider fails a turn", () =>
+  Effect.gen(function* () {
+    const { observed, committedEffects } = yield* captureRootRunTermination({
+      key: "failed-turn-checkpoint",
+      shouldFinalizeRun: () => Effect.succeed(true),
+      events: (ids) => Stream.make(rootTerminalEvent(ids, "failed")),
+    });
+    assert.deepEqual(observed, ["run:failed", "pull-requests-refreshed"]);
+    assert.deepEqual(
+      committedEffects.map((effect) => effect.request.type),
+      ["checkpoint.capture"],
+    );
+  }),
+);
+
 it.effect("does not refresh pull requests for auxiliary or stale provider terminals", () =>
   Effect.gen(function* () {
     const { observed } = yield* captureRootRunTermination({

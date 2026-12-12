@@ -747,7 +747,6 @@ describe("orchestration v2 provider switching", () => {
             before.runs.map((run) => run.status),
             ["failed", "completed", "completed"],
           );
-          assert.isNull(before.runs[0]!.checkpointId);
           assert.equal(
             before.providerTurns.some(
               (turn) => turn.providerThreadId === before.runs[0]!.providerThreadId,
@@ -757,14 +756,20 @@ describe("orchestration v2 provider switching", () => {
           const [handoff] = before.contextHandoffs;
           assert.equal(handoff?.targetRunId, before.runs[1]!.id);
           assert.equal(handoff?.delivery?.status, "inline");
-          const checkpoint = before.checkpoints.find(
-            (record) => record.appRunOrdinal === null && record.ordinalWithinScope === 1,
+          const checkpoint = projectThreadProjectionForWire(before).checkpoints.find(
+            (record) => record.ordinalWithinScope === 1,
           )!;
-          assert.isTrue(
-            projectThreadProjectionForWire(before).checkpoints.find(
-              (record) => record.id === checkpoint.id,
-            )?.conversationOnly,
+          assert.equal(
+            before.runs[0]!.checkpointId,
+            scenario.failOpenSession ? null : checkpoint.id,
           );
+          assert.equal(checkpoint.appRunOrdinal, scenario.failOpenSession ? null : 1);
+          assert.equal(checkpoint.runId, scenario.failOpenSession ? null : before.runs[0]!.id);
+          assert.equal(
+            checkpoint.nodeId,
+            before.runs[scenario.failOpenSession ? 1 : 0]!.rootNodeId,
+          );
+          assert.equal(checkpoint.conversationOnly, scenario.failOpenSession ? true : undefined);
           const rollback = (restoreFiles: boolean) =>
             orchestrator.dispatch({
               type: "checkpoint.rollback",
@@ -778,7 +783,10 @@ describe("orchestration v2 provider switching", () => {
           const file = (yield* Path.Path).join(cwd, "README.md");
           yield* fs.writeFileString(file, "keep workspace edits");
           const denied = yield* Effect.flip(rollback(true));
-          assert.include(userFacingDispatchErrorMessage(denied), "no file checkpoint");
+          assert.include(
+            userFacingDispatchErrorMessage(denied),
+            scenario.failOpenSession ? "no file checkpoint" : "another provider thread",
+          );
           yield* rollback(false);
           yield* orchestrator.streamStoredEvents.pipe(
             Stream.filter(

@@ -731,6 +731,7 @@ describe("deriveAvailableRevertTurnCounts", () => {
     const base = makeThreadProjectionFixture();
     const run = (ordinal: number) => ({
       id: RunId.make(`run-${ordinal}`),
+      rootNodeId: NodeId.make(`node-${ordinal}`),
       ordinal,
       activeAttemptId: `attempt-${ordinal}`,
     });
@@ -769,20 +770,31 @@ describe("deriveAvailableRevertTurnCounts", () => {
   }
 
   it.each([
-    [false, "inline"],
-    [true, "inline"],
-    [true, "injected"],
+    ["startup", "inline", "destination"],
+    ["startup", "inline", "source"],
+    ["uncaptured", "inline", "destination"],
+    ["uncaptured", "injected", "destination"],
+    ["captured", "inline", "source"],
+    ["captured", "inline", "destination"],
+    ["captured", "injected", "source"],
   ] as const)(
-    "offers conversation-only edit after the failed source run (delivered=%s, handoff=%s)",
-    (delivered, handoffDelivery) => {
+    "checks conversation-only edit after the failed source run (failure=%s, handoff=%s, owner=%s)",
+    (failure, handoffDelivery, owner) => {
+      const captured = failure === "captured";
       const base = projection({ providerSessionId: ProviderSessionId.make("session") });
       const [a, b, c] = [base.runs[0]!, base.runs[1]!, base.runs[2]!];
       const handoffId = ContextHandoffId.make("handoff");
+      const checkpointId = CheckpointId.make("before-b");
       const state: typeof base = {
         ...base,
         providerThreads: base.providerThreads.map((pt) => ({ ...pt, firstRunOrdinal: 2 })),
         runs: [
-          { ...a, status: "failed", checkpointId: null, providerThreadId: otherProviderThreadId },
+          {
+            ...a,
+            status: "failed",
+            checkpointId: captured ? checkpointId : null,
+            providerThreadId: otherProviderThreadId,
+          },
           { ...b, status: "completed", contextHandoffId: handoffId },
           { ...c, status: "completed" },
         ],
@@ -793,7 +805,7 @@ describe("deriveAvailableRevertTurnCounts", () => {
           )
           .flatMap((turn) =>
             turn.runAttemptId === a.activeAttemptId
-              ? delivered
+              ? failure !== "startup"
                 ? [{ ...turn, providerThreadId: otherProviderThreadId }]
                 : []
               : [turn],
@@ -801,13 +813,13 @@ describe("deriveAvailableRevertTurnCounts", () => {
         checkpoints: [
           {
             ...base.checkpoints[0]!,
-            id: CheckpointId.make("before-b"),
+            id: checkpointId,
+            nodeId: (owner === "source" ? a : b).rootNodeId!,
             scopeId: CheckpointScopeId.make("root"),
-            runId: null,
             ordinalWithinScope: 1,
-            appRunOrdinal: null,
-            status: "ready",
-            conversationOnly: true,
+            ...(captured
+              ? {}
+              : { runId: null, appRunOrdinal: null, conversationOnly: true as const }),
           },
           ...base.checkpoints.slice(1),
         ],
@@ -854,10 +866,13 @@ describe("deriveAvailableRevertTurnCounts", () => {
         threadStartCheckpointAvailable: true,
       });
       // Only an inline handoff can be resent after the server rewinds the provider conversation.
-      expect(targets.get(MessageId.make(b.id))).toBe(handoffDelivery === "inline" ? 1 : undefined);
+      const validOwner = owner === (captured ? "source" : "destination");
+      expect(targets.get(MessageId.make(b.id))).toBe(
+        handoffDelivery === "inline" && validOwner ? 1 : undefined,
+      );
       expect(targets.get(MessageId.make(c.id))).toBe(2);
       const checkpoint = findRevertCheckpoint(state, 1);
-      expect(checkpoint?.id).toBe("before-b");
+      expect(checkpoint?.id).toBe(validOwner ? "before-b" : undefined);
       expect(
         rewindFileRestore({
           projection: state,
