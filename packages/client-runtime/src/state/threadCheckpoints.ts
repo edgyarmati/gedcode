@@ -1,4 +1,4 @@
-import { isProviderHandoffPredecessor } from "@t3tools/contracts";
+import { isIntermediateCheckpointBaseline, isProviderHandoffPredecessor } from "@t3tools/contracts";
 import type {
   CheckpointId,
   CheckpointRef,
@@ -36,16 +36,25 @@ export function findRevertCheckpoint(
           checkpoint.ordinalWithinScope === turnCount &&
           (turnCount === 0 || checkpoint.conversationOnly === true))),
   );
-  // The destination can replay an inline handoff, but it does not own the source turn.
-  if (checkpoint?.runId == null) return checkpoint;
+  if (checkpoint === undefined || turnCount === 0) return checkpoint;
   const active = projection.providerThreads?.find(
     (thread) => thread.id === projection.thread?.activeProviderThreadId,
   );
   if (active?.firstRunOrdinal !== turnCount + 1) return checkpoint;
-  const source = projection.runs?.find((run) => run.id === checkpoint.runId);
-  return isProviderHandoffPredecessor(active, source) && source.checkpointId === checkpoint.id
+  const source = projection.runs?.find((run) => run.ordinal === turnCount);
+  if (!isProviderHandoffPredecessor(active, source)) return checkpoint;
+  // The destination owns the baseline only when the failed source had no capture.
+  if (isIntermediateCheckpointBaseline(checkpoint)) {
+    const destination = projection.runs?.find((run) => run.ordinal === active.firstRunOrdinal);
+    return source.checkpointId === null && destination?.rootNodeId === checkpoint.nodeId
+      ? checkpoint
+      : undefined;
+  }
+  return source.id === checkpoint.runId &&
+    source.checkpointId === checkpoint.id &&
+    source.rootNodeId === checkpoint.nodeId
     ? { ...checkpoint, conversationOnly: true as const }
-    : checkpoint;
+    : undefined;
 }
 
 export interface ThreadCheckpointSummary {
