@@ -84,18 +84,20 @@ it.effect("selects a stable release only when it lists the signed archive for Li
           request,
           Response.json([
             { tag_name: "v1.2.6", assets: assets("t3-1.2.6-linux-x64.tar.gz"), prerelease: true },
-            { tag_name: "v1.2.5", assets: assets("t3-1.2.5-linux-arm64.tar.gz") },
+            { tag_name: "v1.2.5", assets: assets("gedcode-1.2.5-linux-arm64.tar.gz") },
             { tag_name: "v1.2.4", assets: assets("t3-1.2.4-linux-x64.tar.gz").slice(0, 2) },
             { tag_name: "v1.2.3", assets: assets("t3-1.2.3-linux-x64.tar.gz") },
           ]),
         ),
       ),
     );
-    const version = yield* resolveNewestVersion("stable", undefined, undefined, "linux-x64").pipe(
-      Effect.provideService(HostProcess.Environment, {}),
-      Effect.provideService(HttpClient.HttpClient, httpClient),
-    );
-    assert.equal(version, "1.2.3");
+    const resolve = (platform: "linux-x64" | "linux-arm64") =>
+      resolveNewestVersion("stable", undefined, undefined, platform).pipe(
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provideService(HttpClient.HttpClient, httpClient),
+      );
+    assert.equal(yield* resolve("linux-x64"), "1.2.3");
+    assert.equal(yield* resolve("linux-arm64"), "1.2.5");
   }),
 );
 

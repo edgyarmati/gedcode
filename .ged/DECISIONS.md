@@ -850,8 +850,8 @@ Ed25519 key for Linux is separate from the desktop Sparkle key. Configured mirro
 signed manifest and archives. The CLI and boot service check the signature before extraction and
 retain the result for staged updates that resume offline.
 
-Keep the existing archive filenames and internal `t3` runtime path so the stable launcher can find
-staged versions. The published CLI entry point and the PATH launcher are `gedcode`. GedCode's fleet
+Keep the internal `t3` runtime path so the stable launcher can find staged versions.
+The published CLI entry point and the PATH launcher are `gedcode`. GedCode's fleet
 update uses the stable version advertised by the GedCode desktop feed. The upstream SSH bootstrap
 still trusts an unbranded runtime and cache. Keep that path unavailable in packaged GedCode until
 it can verify its runtime using GedCode's signing policy.
@@ -878,3 +878,15 @@ baseline. GedCode supports editing the first prompt after either failure when th
 received the handoff inline. Preserve that distinction when syncing the checkpoint and handoff
 code. The destination rewinds its own conversation to the start and replays the handoff.
 It cannot restore the source provider's files or resume its turn.
+
+## 2026-12-13 — Bridge the Linux archive rename
+
+The v0.8.4 updater requires the exact `t3-` name in both GitHub's release index and the signed
+manifest. Build and smoke-test each `gedcode-` archive once, then copy it to the old name before
+hashing and signing. Keep the existing layout inside both files. The CLI release filter and pinned
+runtime installer must agree on both names, including for mirrored updates.
+
+Keep publishing aliases on stable releases until we verify the upgrade through the dual-name
+bridge and decide how every supported pre-transition installation will reach it. A host may
+skip releases, and a remote update can target an exact newer version directly. Keep all
+published archives, manifests and signatures intact.

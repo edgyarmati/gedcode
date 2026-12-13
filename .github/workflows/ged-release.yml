@@ -257,7 +257,14 @@ jobs:
           GED_LINUX_RELEASE_SIGNING_KEY: ${{ secrets.GED_LINUX_RELEASE_SIGNING_KEY }}
         run: |
           set -euo pipefail
-          (cd release-assets && sha256sum "t3-$VERSION-linux-x64.tar.gz" "t3-$VERSION-linux-arm64.tar.gz" > SHA256SUMS)
+          (
+            cd release-assets
+            # Updaters through v0.8.4 look for the t3 name in both the release and the signed manifest.
+            for arch in x64 arm64; do
+              cp "gedcode-$VERSION-linux-$arch.tar.gz" "t3-$VERSION-linux-$arch.tar.gz"
+            done
+            sha256sum {gedcode,t3}-"$VERSION"-linux-{x64,arm64}.tar.gz > SHA256SUMS
+          )
           node scripts/ged/linux-cli-signature.mjs sign release-assets/SHA256SUMS
 
       - name: Publish the release
@@ -281,7 +288,8 @@ jobs:
           if [[ "$PRERELEASE" == "true" ]]; then
             flags+=(--prerelease)
           else
-            assets+=("release-assets/t3-$VERSION-linux-x64.tar.gz" "release-assets/t3-$VERSION-linux-arm64.tar.gz" release-assets/SHA256SUMS release-assets/SHA256SUMS.sig)
+            assets+=(release-assets/{gedcode,t3}-"$VERSION"-linux-{x64,arm64}.tar.gz
+                     release-assets/SHA256SUMS release-assets/SHA256SUMS.sig)
           fi
           for asset in "${assets[@]}"; do test -s "$asset"; done
           if ! draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"; then

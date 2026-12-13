@@ -710,3 +710,9 @@ removal runs outside the server process, restores files when moving the worktree
 and keeps paused Git operations and their autostashes. Tracked-changes cleanup leaves local
 files in place until the worktree can be removed. The #54304 backport uses this base's Git
 status checks so it can ship independently of [#52078](https://github.com/pingdotgg/t3code/pull/52078).
+
+## 2026-12-13 — GedCode Linux release filenames
+
+Stable Linux builds use `gedcode-` archives for x64 and arm64. The signed manifest covers both
+the new names and byte-identical `t3-` aliases so existing updaters can reach the bridge.
+New updaters prefer the branded name and still verify legacy downloads.

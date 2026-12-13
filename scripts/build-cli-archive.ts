@@ -679,7 +679,9 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* fs.makeDirectory(input.outputDir, { recursive: true });
   const archivePath = path.join(
     input.outputDir,
-    cliArchiveFileName(input.version, input.platform, input.arch),
+    input.gedcode && input.platform === "linux"
+      ? `${GED_CLI_NAME}-${input.version}-linux-${input.arch}.tar.gz`
+      : cliArchiveFileName(input.version, input.platform, input.arch),
   );
   yield* fs.remove(archivePath, { force: true });
   if (input.platform === "win" && hostPlatform !== "win32") {

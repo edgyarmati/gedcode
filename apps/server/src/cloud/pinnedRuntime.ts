@@ -17,7 +17,6 @@ import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } fr
 import {
   CLI_RELEASE_CHECKSUMS_FILE,
   CLI_RELEASES_PAGE_URL,
-  cliArchiveFileName,
   cliArchivePlatformKey,
   cliArchiveTarCommand,
   cliReleaseAssetUrl,
@@ -32,6 +31,7 @@ import * as HttpObservability from "@t3tools/shared/httpObservability";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+import { gedCliArchiveFileNames } from "../ged/cliRelease.ts";
 import {
   CLI_RELEASE_CHECKSUMS_SIGNATURE_FILE,
   GED_LINUX_RELEASE_SIGNING_PUBLIC_KEY,
@@ -407,14 +407,20 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
     });
   }
   input.onProgress?.({ stage: "download", received: 0, total: undefined });
-  const { fileName, expected, releaseAssets } = yield* publishedArchive(input, platformKey);
-  const archive = yield* fetchNamedReleaseAsset(
-    input,
-    fileName,
-    "downloading the t3 release archive",
-    true,
-    releaseAssets,
-    input.onProgress,
+  const { fileName, alias, expected, releaseAssets } = yield* publishedArchive(input, platformKey);
+  const download = (name: string) =>
+    fetchNamedReleaseAsset(
+      input,
+      name,
+      "downloading the t3 release archive",
+      true,
+      releaseAssets,
+      input.onProgress,
+    );
+  const archive = yield* download(fileName).pipe(
+    Effect.catchIf(isUnpublishedRelease, (error) =>
+      alias === undefined ? Effect.fail(error) : download(alias),
+    ),
   );
   input.onProgress?.({ stage: "verify" });
   const digest = yield* Effect.tryPromise({
@@ -474,7 +480,6 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
   input: PinnedRuntimeInstallInput,
   platformKey: CliArchivePlatformKey,
 ) {
-  const fileName = cliArchiveFileName(input.version, platformKey);
   const canUseGithubApi = input.releaseBaseUrl === undefined && input.githubToken !== undefined;
   let releaseAssets: ReadonlyMap<string, string> | undefined;
   const fetchChecksumsFromApi = Effect.gen(function* () {
@@ -523,14 +528,30 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
     });
     if (!verified) return yield* new PinnedRuntimeInstallError({ step });
   }
-  const checksums = parseChecksums(new TextDecoder().decode(checksumsBytes));
+  const manifest = new TextDecoder().decode(checksumsBytes);
+  const checksums = parseChecksums(manifest);
+  const [preferred, legacy] = gedCliArchiveFileNames(input.version, platformKey);
+  // parseChecksums skips malformed rows and collapses duplicates. Neither permits a legacy fallback.
+  if (
+    legacy !== undefined &&
+    checksums.size !== manifest.split(/\r?\n/).filter((line) => line.trim()).length
+  ) {
+    return yield* new PinnedRuntimeInstallError({
+      step: "verifying the GedCode release checksums",
+    });
+  }
+  const fileName = legacy !== undefined && !checksums.has(preferred) ? legacy : preferred;
   const expected = checksums.get(fileName);
   if (expected === undefined) {
     return yield* new PinnedRuntimeInstallError({
       step: `finding ${fileName} in the t3 release checksums`,
     });
   }
-  return { fileName, expected, releaseAssets };
+  const alias =
+    legacy !== undefined && fileName !== legacy && checksums.get(legacy) === expected
+      ? legacy
+      : undefined;
+  return { fileName, alias, expected, releaseAssets };
 });
 
 const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);

@@ -36,6 +36,8 @@ vi.mock(import("../ged/linuxReleaseSignature.ts"), async (importOriginal) => ({
 
 const version = "1.2.3";
 const archiveName = `t3-${version}-linux-x64.tar.gz`;
+const brandedName = `gedcode-${version}-linux-x64.tar.gz`;
+const armName = `gedcode-${version}-linux-arm64.tar.gz`;
 const archiveBytes = new TextEncoder().encode("not really a tarball");
 const archiveHex = (bytes: Uint8Array) =>
   Effect.promise(() => crypto.subtle.digest("SHA-256", bytes)).pipe(
@@ -86,21 +88,26 @@ const extractingRunner = (fs: FileSystem.FileSystem, path: Path.Path, commands: 
   });
 
 it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
-  it.effect("installs the verified release archive as the runtime executable", () =>
+  it.effect.each([
+    { arch: "x64", names: [archiveName], expected: archiveName },
+    { arch: "arm64", names: [armName], expected: armName },
+    { arch: "x64", names: [archiveName, brandedName], expected: brandedName },
+  ])("installs the verified $expected as the runtime executable", ({ arch, names, expected }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-pinned-archive-" });
       const requests: string[] = [];
       const commands: string[] = [];
+      const hex = yield* archiveHex(archiveBytes);
       const paths = yield* ensurePinnedRuntimeInstalled({
         baseDir,
         version,
         fs,
         path,
         platform: "linux",
-        arch: "x64",
-        httpClient: releaseHttpClient(yield* validChecksums, requests),
+        arch,
+        httpClient: releaseHttpClient(names.map((name) => `${hex}  ${name}\n`).join(""), requests),
         releaseBaseUrl: "https://releases.example/download",
         runner: extractingRunner(fs, path, commands),
         validate: (staging) =>
@@ -114,11 +121,53 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
       assert.deepEqual(requests, [
         `https://releases.example/download/v${version}/SHA256SUMS`,
         `https://releases.example/download/v${version}/SHA256SUMS.sig`,
-        `https://releases.example/download/v${version}/${archiveName}`,
+        `https://releases.example/download/v${version}/${expected}`,
       ]);
       assert.deepEqual(commands, ["tar"]);
       assert.equal(yield* fs.readFileString(paths.sentinelPath), `${version}\n`);
       assert.isFalse(yield* fs.exists(path.join(paths.versionDir, "t3-runtime-archive")));
+    }),
+  );
+
+  it.effect.each([
+    { status: 404, identical: true, retry: true },
+    { status: 404, identical: false, retry: false },
+    { status: 403, identical: true, retry: false },
+  ])("mirror alias retry=$retry on HTTP $status, identical=$identical", (row) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "ged-linux-mirror-" });
+      const requests: string[] = [];
+      const hex = yield* archiveHex(archiveBytes);
+      const digest = row.identical ? hex : "0".repeat(64);
+      const mirror = releaseHttpClient(`${digest}  ${brandedName}\n${hex}  ${archiveName}\n`);
+      const installed = yield* ensurePinnedRuntimeInstalled({
+        baseDir,
+        version,
+        fs,
+        path,
+        platform: "linux",
+        arch: "x64",
+        releaseBaseUrl: "https://mirror.example/download?token=abc",
+        httpClient: HttpClient.make((request) => {
+          requests.push(request.url);
+          return new URL(request.url).pathname.endsWith(brandedName)
+            ? Effect.succeed(
+                HttpClientResponse.fromWeb(request, new Response(null, { status: row.status })),
+              )
+            : mirror.execute(request);
+        }),
+        runner: extractingRunner(fs, path),
+        validate: () => Effect.void,
+      }).pipe(Effect.isSuccess);
+      assert.equal(installed, row.retry);
+      assert.deepEqual(
+        requests,
+        ["SHA256SUMS", "SHA256SUMS.sig", brandedName, ...(row.retry ? [archiveName] : [])].map(
+          (name) => `https://mirror.example/download/v${version}/${name}?token=abc`,
+        ),
+      );
     }),
   );
 
@@ -127,7 +176,8 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "ged-linux-signature-" });
-      const checksums = yield* validChecksums;
+      const hex = yield* archiveHex(archiveBytes);
+      const checksums = `${hex}  ${brandedName}\n${hex}  ${archiveName}\n`;
       const requests: string[] = [];
       const commands: string[] = [];
       const error = yield* ensurePinnedRuntimeInstalled({
@@ -309,12 +359,16 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
     }),
   );
 
-  it.effect("refuses an archive whose checksum does not match the release", () =>
+  it.effect.each([
+    { digest: "0".repeat(64), step: "verifying the t3 release archive checksum", download: true },
+    { digest: "invalid", step: "verifying the GedCode release checksums", download: false },
+  ])("never uses the alias after failing $step", ({ digest, step, download }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-pinned-archive-bad-" });
       const commands: string[] = [];
+      const requests: string[] = [];
       const error = yield* ensurePinnedRuntimeInstalled({
         baseDir,
         version,
@@ -322,12 +376,19 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
         path,
         platform: "linux",
         arch: "x64",
-        httpClient: releaseHttpClient(`${"0".repeat(64)}  ${archiveName}\n`),
+        httpClient: releaseHttpClient(
+          `${yield* validChecksums}${digest}  ${brandedName}\n`,
+          requests,
+        ),
         runner: extractingRunner(fs, path, commands),
         validate: () => Effect.die("must not validate an unverified archive"),
       }).pipe(Effect.flip);
       assert.instanceOf(error, PinnedRuntimeInstallError);
-      assert.equal(error.step, "verifying the t3 release archive checksum");
+      assert.equal(error.step, step);
+      assert.deepEqual(
+        requests.slice(2).map((url) => new URL(url).pathname.split("/").at(-1)),
+        download ? [brandedName] : [],
+      );
       assert.deepEqual(commands, []);
       assert.deepEqual(yield* fs.readDirectory(path.join(baseDir, "runtime", "versions")), []);
     }),

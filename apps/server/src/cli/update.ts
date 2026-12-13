@@ -4,7 +4,6 @@ import {
   CLI_RELEASE_CHANNELS,
   CLI_RELEASE_CHECKSUMS_FILE,
   CLI_RELEASES_PAGE_URL,
-  cliArchiveFileName,
   cliArchivePlatformKey,
   cliReleaseIndexPageUrl,
   cliReleaseChannelOf,
@@ -57,6 +56,7 @@ import {
   SERVICE_LAUNCHER_PROTOCOL,
 } from "../cloud/serviceProtocol.ts";
 import { runStagedServicePreflight } from "../cloud/servicePreflight.ts";
+import { gedCliArchiveFileNames } from "../ged/cliRelease.ts";
 import { CLI_RELEASE_CHECKSUMS_SIGNATURE_FILE } from "../ged/linuxReleaseSignature.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { managedUpdateMirror, managedUpdateRefusal } from "../policy/managedUpdates.ts";
@@ -168,9 +168,9 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
         : releases.filter((release) => {
             if (release.prerelease || channel !== "stable") return false;
             const assets = new Set(release.assets?.map(({ name }) => name));
-            const fileName = cliArchiveFileName(release.tag_name.slice(1), linuxArchive);
+            const names = gedCliArchiveFileNames(release.tag_name.slice(1), linuxArchive);
             return (
-              assets.has(fileName) &&
+              names.some((name) => assets.has(name)) &&
               assets.has(CLI_RELEASE_CHECKSUMS_FILE) &&
               assets.has(CLI_RELEASE_CHECKSUMS_SIGNATURE_FILE)
             );
