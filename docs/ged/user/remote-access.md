@@ -77,6 +77,16 @@ For a host running the GedCode background service, select **Update** for that ma
 **Settings → Connections** or run `gedcode update` on the host. Pass the original `--base-dir` if
 it differs from `~/.gedcode`. When the server restarts, your app reconnects once it's ready.
 
+The first release with `gedcode-` Linux archives also lists the same files under their old
+`t3-` names in the signed checksums. This lets v0.8.4 update normally. Once updated, GedCode
+prefers the new name and can still install older signed archives. If verification fails, stop
+and check the release or mirror. Switching filenames cannot fix a bad signature or checksum.
+
+If you maintain a mirror, copy both names and the original signed manifest and signature together.
+Keep existing releases intact. Drop the old names from future releases only after verifying the
+upgrade through the first dual-name release and deciding how all supported older installations
+will reach that release, including hosts that skip updates.
+
 If you started the server from source or with a custom systemd unit, switch to the background
 service once to enable app updates.
 

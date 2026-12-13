@@ -22,22 +22,25 @@ You only do this once. After that, updates install automatically from inside the
 
 ## Install a Linux server
 
-Choose a stable [GitHub release](https://github.com/edgyarmati/gedcode/releases) that lists a Linux
-archive for your CPU (`linux-x64` for `x86_64`, `linux-arm64` for `aarch64`). Download the archive,
-`SHA256SUMS`, and `SHA256SUMS.sig` from that release.
+Choose a stable [GitHub release](https://github.com/edgyarmati/gedcode/releases) and download
+`gedcode-<version>-linux-x64.tar.gz` for `x86_64` or `gedcode-<version>-linux-arm64.tar.gz` for
+`aarch64`. Older releases such as v0.8.4 use the `t3-` prefix. During the transition both names
+contain identical bytes. Download only one archive, plus `SHA256SUMS` and `SHA256SUMS.sig` from
+the same release. Keep the original filename for verification.
 Save the PEM public key from the [GedCode source](../../../apps/server/src/ged/linuxReleaseSignature.ts)
 as `gedcode-linux-release.pem` in the same directory. With OpenSSL installed, set the archive name
 to the file you downloaded. Run the verification and extraction together.
 
 ```bash
-archive='t3-<version>-linux-x64.tar.gz'
+archive='gedcode-<version>-linux-x64.tar.gz'
 openssl pkeyutl -verify -pubin -inkey gedcode-linux-release.pem -rawin \
   -in SHA256SUMS -sigfile SHA256SUMS.sig &&
   awk -v archive="$archive" '$2 == archive' SHA256SUMS | sha256sum --check &&
   tar -xzf "$archive"
 ```
 
-From the extracted directory, run `./gedcode service install` as your normal user. If you already
+From the extracted directory (still named `t3-<version>-linux-<arch>`), run
+`./gedcode service install` as your normal user. If you already
 run a GedCode server, follow the [migration steps](./remote-access.md#update-a-linux-server).
 The service needs a working systemd user session with lingering to run after logout and start at
 boot. If the install reports that lingering is disabled, an administrator can enable it with

@@ -115,6 +115,13 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
     }
   }
   if (input.gedcode) {
+    const expectedRoot = `t3-${input.expectVersion}-linux-${yield* HostProcess.Architecture}`;
+    if (platform === "linux" && root !== expectedRoot) {
+      return yield* new CliArchiveSmokeError({
+        step: "checking the Linux archive layout",
+        detail: `expected ${expectedRoot}, got ${root}`,
+      });
+    }
     const index = yield* fs.readFileString(webIndex);
     if (!index.includes("<title>GedCode")) {
       return yield* new CliArchiveSmokeError({
