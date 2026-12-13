@@ -698,3 +698,15 @@ Issue #110's Add Environment and hosted pairing flows show the GedCode update gu
 requires a manual update. A Chromium run against the dev app confirmed both links with a protocol-1
 host descriptor. Each attempt fetched only the descriptor, including a retry on the hosted page
 after the one-time token had been cleared from the URL.
+
+## 2026-12-13 — Backport safer worktree cleanup
+
+Backport [#52154](https://github.com/pingdotgg/t3code/pull/52154),
+[#53508](https://github.com/pingdotgg/t3code/pull/53508),
+[#54284](https://github.com/pingdotgg/t3code/pull/54284), and
+[#54304](https://github.com/pingdotgg/t3code/pull/54304) from published nightly
+`v0.1.17-nightly.20261213.6145` (`4686cc9ca9418fbef01d95466be43f66f2df5b8d`). Worktree
+removal runs outside the server process, restores files when moving the worktree aside fails,
+and keeps paused Git operations and their autostashes. Tracked-changes cleanup leaves local
+files in place until the worktree can be removed. The #54304 backport uses this base's Git
+status checks so it can ship independently of [#52078](https://github.com/pingdotgg/t3code/pull/52078).
