@@ -710,3 +710,14 @@ removal runs outside the server process, restores files when moving the worktree
 and keeps paused Git operations and their autostashes. Tracked-changes cleanup leaves local
 files in place until the worktree can be removed. The #54304 backport uses this base's Git
 status checks so it can ship independently of [#52078](https://github.com/pingdotgg/t3code/pull/52078).
+
+## 2026-12-14 — Backport Git, checkpoint, and scheduler fixes
+
+Backport [#55479](https://github.com/pingdotgg/t3code/pull/55479),
+[#53785](https://github.com/pingdotgg/t3code/pull/53785),
+[#55507](https://github.com/pingdotgg/t3code/pull/55507), and
+[#54716](https://github.com/pingdotgg/t3code/pull/54716) from published nightly
+`v0.1.17-nightly.20261214.6195` (`939a15fda5bc66202e942b5b9e6638cb445ea568`).
+Reopening a PR worktree reads its own fetch result, and branch refresh uses the hardened Git
+status arguments. Checkpoint capture handles nested submodules. After a restart, the scheduler
+retries a due interval run if the dispatch was interrupted before acceptance.
