@@ -8306,7 +8306,12 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: process.cwd(),
       });
-      const send = (key: string, createdBy: "user" | "agent", start: boolean) =>
+      const send = (
+        key: string,
+        createdBy: "user" | "agent",
+        start: boolean,
+        scheduledTaskId?: ScheduledTaskId,
+      ) =>
         orchestrator.dispatch({
           type: "message.dispatch",
           createdBy,
@@ -8317,6 +8322,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           text: key,
           attachments: [],
           modelSelection,
+          ...(scheduledTaskId === undefined ? {} : { scheduledTaskId, freshContext: true }),
           dispatchMode: { type: start ? "start_immediately" : "queue_after_active" },
         });
       const runFor = (key: string) =>
@@ -8432,6 +8438,28 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         });
       return { send, runFor, end, startedRunIds, releasedAfter, awaitHeld };
     });
+
+  it.effect("starts fresh occurrences after consecutive provider failures", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("runtime-layer-failed-fresh-schedule");
+      const taskId = ScheduledTaskId.make("fresh-schedule");
+      const { send, runFor, end, startedRunIds } = yield* queueTestThread(threadId);
+
+      yield* send("first", "user", true, taskId);
+      assert.equal((yield* runFor("first")).status, "starting");
+      yield* send("unrelated", "user", false);
+      yield* send("second", "user", false, taskId);
+      yield* end("first", "failed");
+      assert.equal(yield* Queue.take(startedRunIds), (yield* runFor("second")).id);
+      assert.isTrue((yield* runFor("unrelated")).queueHeld);
+
+      yield* send("third", "user", false, taskId);
+      assert.notStrictEqual((yield* runFor("third")).queueHeld, true);
+      yield* end("second", "failed");
+      assert.equal(yield* Queue.take(startedRunIds), (yield* runFor("third")).id);
+      assert.isTrue((yield* runFor("unrelated")).queueHeld);
+    }),
+  );
 
   it.effect("releases held agent messages once a later run completes, not the user's", () =>
     Effect.gen(function* () {

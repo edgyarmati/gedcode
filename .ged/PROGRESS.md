@@ -721,3 +721,15 @@ Backport [#55479](https://github.com/pingdotgg/t3code/pull/55479),
 Reopening a PR worktree reads its own fetch result, and branch refresh uses the hardened Git
 status arguments. Checkpoint capture handles nested submodules. After a restart, the scheduler
 retries a due interval run if the dispatch was interrupted before acceptance.
+
+## 2026-12-21 — Backport Git, scheduler, worktree, and MCP fixes
+
+Backport [#61283](https://github.com/pingdotgg/t3code/pull/61283),
+[#61154](https://github.com/pingdotgg/t3code/pull/61154),
+[#58128](https://github.com/pingdotgg/t3code/pull/58128), and
+[#58240](https://github.com/pingdotgg/t3code/pull/58240) from the published nightly
+`v0.1.18-nightly.20261221.6559` (`b4b620e1445f8589d65af3269d372353a6230e51`).
+New review branches start from the fetched ref, fresh scheduled runs keep moving after
+provider or transport failures, and worktrees stay protected if the durable settle-script
+dequeue fails. Thread list pages use the MCP result size budget and resume at the first
+omitted thread.
