@@ -24,6 +24,8 @@ export function scheduledRunTaskId(
   let prompt: OrchestrationV2ThreadProjection["turnItems"][number] | undefined;
   for (const item of turnItems) {
     if (item.type !== "user_message") continue;
+    // A notification can start the run, leaving a steer as its first user message.
+    if (item.inputIntent !== "turn_start" && item.inputIntent !== "queued_turn") continue;
     if (item.runId === run.id) {
       if (prompt?.runId !== run.id || item.ordinal < prompt.ordinal) prompt = item;
     } else if (prompt === undefined && item.messageId === run.userMessageId) {

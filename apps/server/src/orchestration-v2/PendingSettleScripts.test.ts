@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PendingSettleScripts from "./PendingSettleScripts.ts";
@@ -12,6 +13,28 @@ const restart = Effect.service(PendingSettleScripts.PendingSettleScripts).pipe(
 );
 
 describe("PendingSettleScripts", () => {
+  it.effect("continues protecting a worktree when the durable dequeue fails", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("dequeue-failed");
+      const settledAt = DateTime.makeUnsafe("2026-01-02T00:00:00.000Z");
+      const sql = yield* SqlClient.SqlClient;
+      const pending = yield* restart;
+      yield* pending.enqueue(threadId, settledAt);
+      yield* sql`
+        CREATE TRIGGER reject_dequeue BEFORE DELETE ON pending_settle_scripts
+        BEGIN SELECT RAISE(ABORT, 'dequeue failed'); END
+      `;
+      yield* pending.settle(threadId, settledAt);
+      assert.isTrue(pending.has(threadId));
+      assert.deepEqual((yield* restart).unstarted, [{ threadId, settledAt }]);
+
+      yield* sql`DROP TRIGGER reject_dequeue`;
+      yield* pending.settle(threadId, settledAt);
+      assert.isFalse(pending.has(threadId));
+      assert.deepEqual((yield* restart).unstarted, []);
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+  );
+
   it.effect("keeps a queued settle script across restarts until it is settled", () =>
     Effect.gen(function* () {
       const queued = ThreadId.make("queued");
