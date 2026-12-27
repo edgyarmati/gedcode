@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -15,6 +16,7 @@ import * as NetService from "@t3tools/shared/Net";
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
   findOwnedLauncher,
@@ -23,7 +25,13 @@ import {
   uninstallCommand,
 } from "./uninstall.ts";
 
-const layerTest = Layer.mergeAll(NodeServices.layer, NetService.layer, FetchHttpClient.layer);
+const layerTest = Layer.mergeAll(
+  NodeServices.layer,
+  NodeCrypto.layer,
+  NetService.layer,
+  FetchHttpClient.layer,
+  ManagedPolicy.layerTest(),
+);
 
 const makeSystemdProcessRunner = () =>
   ProcessRunner.ProcessRunner.of({
