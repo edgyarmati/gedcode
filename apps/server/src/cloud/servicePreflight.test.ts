@@ -114,8 +114,8 @@ it.each([
   [
     "an old launcher whose installed service already starts a safe one",
     {
-      runningLauncherVersion: "0.1.17-nightly.20261217.6347",
-      nextLauncherVersion: "0.8.2",
+      runningLauncherVersion: "0.8.4",
+      nextLauncherVersion: "0.9.0",
       restartCommand: "gedcode service restart --base-dir /home/me/.t3",
     },
     "Run `gedcode service restart --base-dir /home/me/.t3`",
@@ -124,18 +124,18 @@ it.each([
   [
     "an old launcher whose service would start an old launcher again",
     {
-      runningLauncherVersion: "0.1.17-nightly.20261217.6347",
-      nextLauncherVersion: "0.1.17-nightly.20261217.6347",
+      runningLauncherVersion: "0.8.4",
+      nextLauncherVersion: "0.8.4",
       restartCommand: "gedcode service restart --base-dir /home/me/.t3",
     },
-    "The running t3@0.1.17-nightly.20261217.6347 service launcher cannot update safely.",
+    "The running GedCode 0.8.4 service launcher cannot update safely.",
     true,
   ],
   [
     "an unverified running launcher whose installed service starts a safe one",
     {
       runningLauncherVersion: null,
-      nextLauncherVersion: "0.8.2",
+      nextLauncherVersion: "0.9.0",
       restartCommand: "gedcode service restart",
     },
     "Run `gedcode service restart`",
@@ -203,8 +203,10 @@ const askPreflight = (
 it.layer(NodeServices.layer)("service preflight database", (it) => {
   const launcher = { protocol: SERVICE_LAUNCHER_PROTOCOL, childVersion: "0.1.16" };
   it.effect.each([
-    ["0.8.1", "blocked"],
-    ["0.8.2", "ready"],
+    ["0.8.2", "blocked"],
+    ["0.8.3", "blocked"],
+    ["0.8.4", "blocked"],
+    ["0.9.0", "ready"],
   ] as const)(
     "checks the running Linux launcher %s independently of its server version",
     ([version, status]) =>
@@ -214,7 +216,7 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
           Effect.provideService(HostProcess.Platform, "linux"),
           Effect.provideService(HostProcess.HomeDirectory, ""),
           Effect.provideService(HostProcess.Environment, {
-            T3_SERVICE_LAUNCHER_CONTEXT: JSON.stringify({ ...launcher, childVersion: "0.8.2" }),
+            T3_SERVICE_LAUNCHER_CONTEXT: JSON.stringify({ ...launcher, childVersion: "0.9.0" }),
           }),
           Effect.provideService(
             FileSystem.FileSystem,

@@ -734,7 +734,7 @@ provider or transport failures, and worktrees stay protected if the durable sett
 dequeue fails. Thread list pages use the MCP result size budget and resume at the first
 omitted thread.
 
-## 2026-12-27 — Local 0.8.2 checkpoint
+## 2026-12-27 — Local 0.8.x backport checkpoint (unpublished)
 
 Backported peer replacement and revocation, interrupted worktree recovery, scheduled task
 outcome cleanup, shared checkout protections and Git and history performance fixes from published
@@ -753,3 +753,9 @@ Ghostty and state keys. Neither mobile app enters the workspace. Ged CI now uses
 combined check command. Ged review policy and release channels stay in place.
 The WSL-only launcher installs as `gedcode` and follows the backend's runtime in
 `~/.gedcode/wsl-runtime`. The archive's internal executable remains `t3`.
+
+## 2026-12-27 — Direct 0.9.0 stable upgrade
+
+Prepare a single stable release from the integration branch. Published 0.8.2 through 0.8.4
+predate the rollback fix. Restore the original 0.8.2 notes and document the one-time Linux
+host install. Exercise migration from schema 133 through 190 on an isolated database copy.

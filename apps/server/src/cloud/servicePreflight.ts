@@ -42,8 +42,8 @@ const PREFLIGHT_TIMEOUT = Duration.minutes(3);
 // Protocol-3 launchers from before this release roll back a trial that is not prepared
 // within 2 minutes; later ones allow 30.
 const FIRST_LAUNCHER_WITH_LONG_TRIAL_DEADLINE = "0.0.46-nightly.20261014.3105";
-// GedCode 0.8.2 backported the exclusive database lock used during rollback.
-const FIRST_LAUNCHER_WITH_SAFE_ROLLBACK = "0.8.2";
+// Published GedCode 0.8.x launchers predate the exclusive database lock used during rollback.
+const FIRST_LAUNCHER_WITH_SAFE_ROLLBACK = "0.9.0";
 // Previews share the nightlies' date and run number, but sort after every nightly.
 const rollsBackSafely = (version: string) =>
   isExactServiceVersion(version) &&
@@ -148,7 +148,7 @@ export function runServicePreflight(input: {
       reason: [
         running === null
           ? "Could not verify that the running service launcher can update safely."
-          : `The running t3@${running} service launcher cannot update safely.`,
+          : `The running GedCode ${running} service launcher cannot update safely.`,
         "Update manually on the server; nothing was changed.",
         moreInfo,
       ].join(" "),

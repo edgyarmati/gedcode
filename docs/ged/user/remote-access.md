@@ -82,14 +82,18 @@ The desktop-managed SSH setup is unavailable in GedCode.
 
 ### Update refused old service launcher
 
-Remote upgrades to 0.9 require a running GedCode launcher at version 0.8.2 or newer.
-If your launcher predates 0.8.2, update it on the host. Stop the service and other processes
-using its database, back up the data directory, then [verify the Linux archive](./install.md#install-a-linux-server)
-and run `./gedcode service install` from the extracted directory with the original user and
-data directory. Older launchers can restore a failed update while the database is in use.
+Remote upgrades require a running GedCode launcher at version 0.9.0 or newer. An older
+launcher can overwrite an in-use database if an upgrade fails. For a Linux server running
+0.8.x or earlier, upgrade on the host before connecting from the new desktop app.
 
-If you already updated remotely to 0.8.2, run `gedcode service restart` on the host to start
-the new launcher. Updating the running server alone can leave the old launcher in charge.
+1. Open a terminal on the server outside GedCode. [Verify and extract the signed Linux archive](./install.md#install-a-linux-server) for your CPU.
+2. Stop the service and any other processes using the database. Back up the entire GedCode data directory (normally `~/.gedcode`) before starting the new version.
+3. From the extracted directory, run `./gedcode service install` as the original user. If you used a custom data directory, pass the same `--base-dir`.
+4. Confirm the service starts and your projects and threads are present before reconnecting other devices.
+
+If GedCode specifically asks for a restart, the installed launcher is already new enough.
+Run `gedcode service restart` on the host with the same base directory and try again.
+Restarting a 0.8.x installation alone does not upgrade it.
 
 ### Routine updates
 

@@ -879,9 +879,9 @@ received the handoff inline. Preserve that distinction when syncing the checkpoi
 code. The destination rewinds its own conversation to the start and replays the handoff.
 It cannot restore the source provider's files or resume its turn.
 
-## 2026-12-27 — Keep diagnostics local in both release lines
+## 2026-12-27 — Keep diagnostics local
 
-GedCode 0.8.2 and 0.9 remove outbound telemetry, including opt-in collection. Disabling keys
+The local backport checkpoint and 0.9 remove outbound telemetry, including opt-in collection. Disabling keys
 alone leaves overrides, uploads and endpoint probes available. Old policy files and recorded
 feedback cards must still decode without restoring any submission path. Keep historical database
 migrations intact. Keep logs, process diagnostics and token and cost history available to
@@ -896,7 +896,7 @@ Direct revocation to the previous issuer, even if a different address now answer
 machine. Return a losing sign-in's token only to its issuer.
 
 Backport the SQLite rollback lock from [#58013](https://github.com/pingdotgg/t3code/pull/58013)
-to 0.8.2. The upstream version threshold is unsafe on GedCode's independent version line.
+to the local checkpoint. The published 0.8.x releases lack this fix. Ship it first in 0.9.0.
 The running launcher determines rollback safety, even after its child has updated.
 
 The task cache and mobile build scripts must not send machine labels and timings as build
@@ -907,6 +907,6 @@ deployment workflows remain upstream-owned.
 
 Accept the nightly's wire changes, provider SDK and explicit private-LAN HTTP pairing.
 HTTP exposes credentials to the local network. Preserve encrypted-route preference and
-downgrade protection. Remote upgrades require a running GedCode launcher with the 0.8.2
-rollback fix. Leave local installation, signed releases and desktop update policy intact.
+downgrade protection. Remote upgrades require a running GedCode launcher at 0.9.0
+or newer. Leave local installation, signed releases and desktop update policy intact.
 Keep Copilot as a provider choice without changing how Ged selects reviewers.
