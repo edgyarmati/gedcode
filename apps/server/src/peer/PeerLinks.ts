@@ -636,9 +636,12 @@ const make = Effect.gen(function* () {
           last_error = NULL
       `.pipe(Effect.catch(failStorage));
       return previous;
-    }).pipe(Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)));
+    }).pipe(
+      sql.withTransaction,
+      Effect.catchTags({ SqlError: failStorage }),
+      Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)),
+    );
     // Linking again replaces the old token and ends its session there, as unlinking does.
-    // A racing link may leave its own behind; it is unused either way.
     if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
       const token = yield* secrets
         .get(previous.value.secret_name)

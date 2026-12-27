@@ -54,6 +54,24 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
     }),
   );
 
+  it.effect("keeps other locks when a policy still configures feedback", () =>
+    Effect.gen(function* () {
+      for (const retired of [
+        { agentFeedback: { value: { mode: "off" }, locked: true } },
+        { "agentFeedback.mode": { value: "auto", locked: true } },
+      ]) {
+        const policy = yield* loadFrom(
+          JSON.stringify({
+            schemaVersion: 1,
+            organization: "Example Corp",
+            settings: { ...retired, "storageCleanup.logsAfterDays": { value: 30, locked: true } },
+          }),
+        );
+        assert.deepEqual(policy.summary?.lockedSettings, ["storageCleanup.logsAfterDays"]);
+      }
+    }),
+  );
+
   it.effect("tells clients which capabilities the policy switches off", () =>
     Effect.gen(function* () {
       const policy = yield* loadFrom(

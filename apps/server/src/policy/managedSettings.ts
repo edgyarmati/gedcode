@@ -274,6 +274,8 @@ export function makeManagedSettings(
   const defaults: Entry[] = [];
   const locks: Entry[] = [];
   for (const [path, setting] of Object.entries(settings)) {
+    // Older policies can lock the removed reporting setting. Keep enforcing their other locks.
+    if (path === "agentFeedback" || path === "agentFeedback.mode") continue;
     const segments = path.split(".");
     const [head] = segments;
     if (head === undefined || segments.some((segment) => segment.length === 0)) {
