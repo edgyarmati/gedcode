@@ -675,23 +675,33 @@ it.effect(
           .link({ url: impostor.url, pairingCode: second.credential, access: "auto" })
           .pipe(Effect.flip);
         expect(taken.message).toContain("already linked");
-        const selected = yield* a.links
-          .link({
-            url: impostor.url,
-            pairingCode: second.credential,
-            expectedEnvironmentId: box.environmentId,
-            access: "read-only",
-          })
-          .pipe(Effect.flip);
-        expect(selected.message).toContain("revoke the old session");
-        expect(yield* Ref.get(impostor.bearers)).toEqual([]);
         expect(yield* linkedSessions(impostor)).toEqual([]);
         expect(Option.getOrUndefined(yield* a.links.get(box.environmentId))?.urls).toEqual([b.url]);
-        // The address the link already has still renews it.
+        // Renewal refreshes the alternates. Switching to one still revokes at the old issuer.
         const renewal = yield* b.auth.issuePairingCredential();
         expect(
-          yield* a.links.link({ url: b.url, pairingCode: renewal.credential, access: "auto" }),
-        ).toMatchObject({ urls: [b.url] });
+          yield* a.links.link({
+            url: b.url,
+            alternateUrls: [impostor.url],
+            pairingCode: renewal.credential,
+            access: "auto",
+            expectedEnvironmentId: box.environmentId,
+          }),
+        ).toMatchObject({ urls: [b.url, impostor.url] });
+        expect(yield* linkedSessions(b)).toHaveLength(1);
+        yield* a.links.link({ url: impostor.url, pairingCode: second.credential, access: "auto" });
+        expect(yield* linkedSessions(b)).toEqual([]);
+        expect(yield* linkedSessions(impostor)).toHaveLength(1);
+        // Selecting a machine permits moving back even without a saved route.
+        const back = yield* b.auth.issuePairingCredential();
+        yield* a.links.link({
+          url: b.url,
+          pairingCode: back.credential,
+          expectedEnvironmentId: box.environmentId,
+          access: "auto",
+        });
+        expect(yield* linkedSessions(impostor)).toEqual([]);
+        expect(yield* linkedSessions(b)).toHaveLength(1);
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

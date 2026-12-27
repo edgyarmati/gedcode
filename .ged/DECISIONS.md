@@ -891,8 +891,9 @@ The nightly integration leaves Ged workflow changes, update policy and mobile bu
 ## 2026-12-27 — Peer addresses, safe rollback and build privacy
 
 A machine ID alone cannot authorize sending a saved credential to a different address.
-When a live link moves outside its saved addresses, require unlinking and tell the user to
-revoke the old session on that machine. Return a losing sign-in's token only to its issuer.
+Follow the nightly for updated alternate addresses and explicitly selected machine moves.
+Direct revocation to the previous issuer, even if a different address now answers as the same
+machine. Return a losing sign-in's token only to its issuer.
 
 Backport the SQLite rollback lock from [#58013](https://github.com/pingdotgg/t3code/pull/58013)
 to 0.8.2. The upstream version threshold is unsafe on GedCode's independent version line.

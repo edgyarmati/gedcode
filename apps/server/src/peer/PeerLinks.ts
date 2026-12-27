@@ -568,11 +568,15 @@ const make = Effect.gen(function* () {
         ? stored
         : undefined;
     if (keepLinked && current !== undefined) return { link: current, alreadyLinked: true };
-    // A machine ID is self-reported. Selecting it cannot authorize a new revocation address.
-    if (current !== undefined && !current.urls.includes(primary)) {
+    // An address alone may renew a known route. Moving requires selecting the machine.
+    if (
+      input.expectedEnvironmentId === undefined &&
+      current !== undefined &&
+      !current.urls.includes(primary)
+    ) {
       return yield* new PeerLinkError({
         reason: "pairing_rejected",
-        message: `${current.label} is already linked at another address. Unlink it first. If it moved, revoke the old session on that machine before linking again.`,
+        message: `${primary} answers as ${current.label}, which is already linked at another address. If ${current.label} moved, forget that link first.`,
       });
     }
     const self = yield* environment.getDescriptor;
@@ -606,7 +610,6 @@ const make = Effect.gen(function* () {
     yield* secrets
       .set(secretName, new TextEncoder().encode(issued.access_token))
       .pipe(Effect.catch(failStorage));
-    const issuer = yield* encodeUrls([primary]).pipe(Effect.catch(failStorage));
     const previous = yield* Effect.gen(function* () {
       const urlsJson = yield* encodeUrls(origins).pipe(Effect.catch(failStorage));
       const previous = yield* readRow(peer.environmentId);
@@ -615,7 +618,7 @@ const make = Effect.gen(function* () {
         (Option.isNone(row) || previous.value.secret_name !== row.value.secret_name)
       ) {
         const landed = yield* toLink(previous.value);
-        if (!landed.urls.includes(primary)) {
+        if (input.expectedEnvironmentId === undefined && !landed.urls.includes(primary)) {
           return yield* new PeerLinkError({
             reason: "pairing_rejected",
             message: `${peer.label} was linked again during sign-in, so this request did not replace it.`,
@@ -651,7 +654,7 @@ const make = Effect.gen(function* () {
           .remove(secretName)
           .pipe(
             Effect.ignore,
-            Effect.andThen(revokeAtPeer(peer.environmentId, issuer, issued.access_token)),
+            Effect.andThen(revokeAtPeer(peer.environmentId, primary, issued.access_token)),
           ),
       ),
     );
@@ -661,9 +664,13 @@ const make = Effect.gen(function* () {
         .get(previous.value.secret_name)
         .pipe(Effect.orElseSucceed(() => Option.none()));
       yield* secrets.remove(previous.value.secret_name).pipe(Effect.ignore);
-      // A stale row may have belonged to a different address. Never forward its token.
-      if (Option.isSome(token) && prior.urls.includes(primary)) {
-        yield* revokeAtPeer(peer.environmentId, issuer, new TextDecoder().decode(token.value));
+      // Renewals can change every route. The original issuer is first in the saved list.
+      if (Option.isSome(token)) {
+        yield* revokeAtPeer(
+          peer.environmentId,
+          prior.urls[0],
+          new TextDecoder().decode(token.value),
+        );
       }
     }
     return { link: linked, alreadyLinked: false };
@@ -737,24 +744,14 @@ const make = Effect.gen(function* () {
 
   /** Best effort: a peer that is gone or too old to revoke lets its session expire instead. */
   const revokeAtPeer = Effect.fn("PeerLinks.revokeAtPeer")(
-    function* (environmentId: EnvironmentId, urlsJson: string, token: string) {
-      const urls = yield* decodeUrls(urlsJson);
-      // A race over no addresses never settles.
-      if (urls.length === 0) return false;
-      yield* Effect.raceAll(
-        urls.map((url) =>
-          // An address can change hands after linking; only the linked peer may see the token.
-          answersAs(url, environmentId).pipe(
-            Effect.flatMap(Effect.fromOption),
-            Effect.andThen(clientFor(url)),
-            Effect.flatMap((client) =>
-              client.mcpOAuth
-                .revoke({ payload: { token: Redacted.make(token) } })
-                .pipe(Effect.timeout(probeTimeout(url))),
-            ),
-          ),
-        ),
-      );
+    function* (environmentId: EnvironmentId, issuer: string | undefined, token: string) {
+      if (issuer === undefined) return false;
+      const peer = yield* answersAs(issuer, environmentId);
+      if (Option.isNone(peer)) return false;
+      const client = yield* clientFor(issuer);
+      yield* client.mcpOAuth
+        .revoke({ payload: { token: Redacted.make(token) } })
+        .pipe(Effect.timeout(probeTimeout(issuer)));
       return true;
     },
     Effect.catchCause((cause) =>
@@ -786,7 +783,7 @@ const make = Effect.gen(function* () {
         if (Option.isSome(token)) {
           endedThere = yield* revokeAtPeer(
             environmentId,
-            row.urls_json,
+            (yield* decodeUrls(row.urls_json).pipe(Effect.orElseSucceed(() => [])))[0],
             new TextDecoder().decode(token.value),
           );
         }

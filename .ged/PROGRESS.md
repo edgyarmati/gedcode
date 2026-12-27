@@ -740,6 +740,6 @@ Backported peer replacement and revocation, interrupted worktree recovery, sched
 outcome cleanup, shared checkout protections and Git and history performance fixes from published
 nightlies through `v0.1.19-nightly.20261227.6885`. Removed external telemetry and feedback
 submission across the product while retaining local troubleshooting and usage history.
-Address changes outside a live link's saved origins require unlinking first. The Linux service
+Renewals refresh backup addresses. Explicitly selecting a machine lets its address change. The Linux service
 waits for other database users before restoring a failed upgrade. Contributor builds no longer
 send timing reports. Artifact downloads and authenticated cache writes remain available.
