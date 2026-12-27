@@ -755,6 +755,7 @@ it.effect("a fresh-session task launches one thread, then starts each later run 
                 archivedAt: null,
                 projectId: ProjectId.make("project:test"),
               } as never),
+            getProjectThreadRecords: () => Effect.never,
             sendToThread: (input) =>
               Ref.update(sends, (all) => [
                 ...all,
@@ -817,6 +818,26 @@ it.effect("a fresh-session task launches one thread, then starts each later run 
       assert.equal(moved.task.threadMode, "fresh_session");
       const unbound = yield* service.upsert({ ...input, threadMode: "new_thread" });
       assert.equal(unbound.task.threadId, null);
+      // Deleting a thread opened for one run ends that run but keeps its schedule.
+      const { task: dispatched } = yield* service.runNow({ id: input.id });
+      assert.equal(dispatched.lastRunStatus, "succeeded");
+      yield* service.deleteForThread(launched);
+      const [kept] = (yield* service.list()).tasks;
+      assert.include(kept, {
+        id: input.id,
+        enabled: true,
+        nextRunAt: dispatched.nextRunAt,
+        lastRunStatus: "failed",
+        lastRunError: "The run was cancelled.",
+      });
+      const sql = yield* SqlClient.SqlClient;
+      const [pending] = yield* sql`
+        SELECT pending_outcome_thread_id, pending_outcome_message_id
+        FROM scheduled_tasks WHERE task_id = ${input.id}`;
+      assert.deepEqual(pending, {
+        pending_outcome_thread_id: null,
+        pending_outcome_message_id: null,
+      });
       // Clearing the thread keeps the mode, so the next run starts a thread for later runs.
       yield* service.upsert({ ...input, threadId: launched, threadMode: "continue" });
       const cleared = yield* service.upsert({
