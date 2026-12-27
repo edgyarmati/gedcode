@@ -1201,10 +1201,13 @@ if (context.update?.status === "pending") {
       }),
   );
 
-  it.effect.each(["wal", "delete", "wal-crash"] as const)(
+  it.effect.each(["wal", "delete", "wal-crash", "wal-bystander", "wal-idle-connection"] as const)(
     "backs up a %s database and restores its final state",
     (scenario) =>
       Effect.gen(function* () {
+        // macOS `cp -c` replaces the file, so a connection that predates the restore cannot write.
+        if (scenario === "wal-idle-connection" && (yield* HostProcess.Platform) === "darwin")
+          return;
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const journalMode = scenario === "delete" ? "delete" : "wal";
@@ -1231,9 +1234,17 @@ if (context.update?.status === "pending") {
           observationsPath,
           journalMode,
           crash,
+          bystander:
+            scenario === "wal-bystander"
+              ? "reader"
+              : scenario === "wal-idle-connection"
+                ? "idle"
+                : null,
         });
         const childSource = `
+import { execFileSync, spawn } from "node:child_process";
 import { readdirSync, writeFileSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 const paths = ${encoded};
 const context = JSON.parse(process.env.T3_SERVICE_LAUNCHER_CONTEXT);
@@ -1246,6 +1257,39 @@ if (context.update?.status === "pending") {
   trial.close();
   process.exit(1);
 } else if (context.update === undefined) {
+  if (paths.bystander) {
+    // A CLI command or sqlite3 session that opened the database before the update. The reader
+    // closes after the rollback, which used to checkpoint into and delete the restored files.
+    // The idle one first uses its connection after the rollback and must see the restored file.
+    // Named pipes: each side blocks until the other writes, with no polling.
+    execFileSync("mkfifo", [paths.root + "/close-bystander", paths.root + "/bystander-closed"]);
+    const bystander = spawn(process.execPath, ["--input-type=module", "-e", \`
+      import { DatabaseSync } from "node:sqlite";
+      import { readFile, writeFile } from "node:fs/promises";
+      const db = new DatabaseSync(\${JSON.stringify(paths.databasePath)});
+      const idle = \${JSON.stringify(paths.bystander === "idle")};
+      if (!idle) db.prepare("SELECT count(*) FROM events").get();
+      process.stdout.write("ready");
+      // A blocked pipe open keeps process.exit from finishing; a signal ends the process.
+      setTimeout(() => process.kill(process.pid, "SIGKILL"), 60_000);
+      await readFile(\${JSON.stringify(paths.root)} + "/close-bystander");
+      let result = "closed";
+      try {
+        if (idle) db.exec("INSERT INTO events (payload) VALUES ('from bystander')");
+        db.close();
+      } catch {
+        result = "failed";
+      }
+      await writeFile(\${JSON.stringify(paths.root)} + "/bystander-closed", result);
+      process.exit(0);
+    \`], { detached: true, stdio: ["ignore", "pipe", "ignore"] });
+    await new Promise((resolve, reject) => {
+      bystander.stdout.once("data", resolve);
+      bystander.once("exit", () => reject(new Error("The bystander exited before it was ready.")));
+    });
+    bystander.stdout.destroy();
+    bystander.unref();
+  }
   const db = new DatabaseSync(paths.databasePath);
   db.exec("PRAGMA busy_timeout = 5000;");
   db.exec("PRAGMA journal_mode = " + paths.journalMode + ";");
@@ -1270,6 +1314,17 @@ if (context.update?.status === "pending") {
   }
   process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: paths.databasePath });
 } else {
+  if (paths.bystander) {
+    // The bystander closes after the restore and before this server opens the database.
+    // A bystander that is gone never opens its end of the pipes. A blocked pipe open keeps
+    // process.exit from finishing, so fail with a signal instead of hanging.
+    setTimeout(() => process.kill(process.pid, "SIGKILL"), 30_000);
+    await writeFile(paths.root + "/close-bystander", "close");
+    if ((await readFile(paths.root + "/bystander-closed", "utf8")) !== "closed") process.exit(1);
+    const db = new DatabaseSync(paths.databasePath);
+    db.exec("INSERT INTO events (payload) VALUES ('after rollback')");
+    db.close();
+  }
   process.exit(0);
 }
 `;
@@ -1323,7 +1378,12 @@ if (context.update?.status === "pending") {
           assert.equal(restored.prepare("PRAGMA integrity_check").get()?.integrity_check, "ok");
           assert.equal(
             restored.prepare("SELECT count(*) AS n FROM events").get()?.n,
-            observed.rows,
+            observed.rows +
+              (scenario === "wal-bystander" ? 1 : scenario === "wal-idle-connection" ? 2 : 0),
+          );
+          assert.equal(
+            restored.prepare("SELECT count(*) AS n FROM events WHERE payload = 'trial'").get()?.n,
+            0,
           );
           assert.equal(
             restored

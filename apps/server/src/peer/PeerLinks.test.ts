@@ -675,6 +675,16 @@ it.effect(
           .link({ url: impostor.url, pairingCode: second.credential, access: "auto" })
           .pipe(Effect.flip);
         expect(taken.message).toContain("already linked");
+        const selected = yield* a.links
+          .link({
+            url: impostor.url,
+            pairingCode: second.credential,
+            expectedEnvironmentId: box.environmentId,
+            access: "read-only",
+          })
+          .pipe(Effect.flip);
+        expect(selected.message).toContain("revoke the old session");
+        expect(yield* Ref.get(impostor.bearers)).toEqual([]);
         expect(yield* linkedSessions(impostor)).toEqual([]);
         expect(Option.getOrUndefined(yield* a.links.get(box.environmentId))?.urls).toEqual([b.url]);
         // The address the link already has still renews it.

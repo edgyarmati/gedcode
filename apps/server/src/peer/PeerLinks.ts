@@ -568,16 +568,11 @@ const make = Effect.gen(function* () {
         ? stored
         : undefined;
     if (keepLinked && current !== undefined) return { link: current, alreadyLinked: true };
-    // Anything can answer as a linked machine, so an address alone renews its
-    // link only where the link already reaches it, and never moves it.
-    if (
-      input.expectedEnvironmentId === undefined &&
-      current !== undefined &&
-      !current.urls.includes(primary)
-    ) {
+    // A machine ID is self-reported. Selecting it cannot authorize a new revocation address.
+    if (current !== undefined && !current.urls.includes(primary)) {
       return yield* new PeerLinkError({
         reason: "pairing_rejected",
-        message: `${primary} answers as ${current.label}, which is already linked at another address. If ${current.label} moved, forget that link first.`,
+        message: `${current.label} is already linked at another address. Unlink it first. If it moved, revoke the old session on that machine before linking again.`,
       });
     }
     const self = yield* environment.getDescriptor;
@@ -611,10 +606,22 @@ const make = Effect.gen(function* () {
     yield* secrets
       .set(secretName, new TextEncoder().encode(issued.access_token))
       .pipe(Effect.catch(failStorage));
-    // A token no row names could never be removed.
+    const issuer = yield* encodeUrls([primary]).pipe(Effect.catch(failStorage));
     const previous = yield* Effect.gen(function* () {
       const urlsJson = yield* encodeUrls(origins).pipe(Effect.catch(failStorage));
       const previous = yield* readRow(peer.environmentId);
+      if (
+        Option.isSome(previous) &&
+        (Option.isNone(row) || previous.value.secret_name !== row.value.secret_name)
+      ) {
+        const landed = yield* toLink(previous.value);
+        if (!landed.urls.includes(primary)) {
+          return yield* new PeerLinkError({
+            reason: "pairing_rejected",
+            message: `${peer.label} was linked again during sign-in, so this request did not replace it.`,
+          });
+        }
+      }
       yield* sql`
         INSERT INTO peer_environment_links (
           environment_id, secret_name, label, urls_json, access, linked_at, expires_at,
@@ -634,25 +641,29 @@ const make = Effect.gen(function* () {
           expires_at = excluded.expires_at,
           last_reached_at = excluded.last_reached_at,
           last_error = NULL
-      `.pipe(Effect.catch(failStorage));
+      `;
       return previous;
     }).pipe(
       sql.withTransaction,
       Effect.catchTags({ SqlError: failStorage }),
-      Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)),
+      Effect.onError(() =>
+        secrets
+          .remove(secretName)
+          .pipe(
+            Effect.ignore,
+            Effect.andThen(revokeAtPeer(peer.environmentId, issuer, issued.access_token)),
+          ),
+      ),
     );
-    // Linking again replaces the old token and ends its session there, as unlinking does.
     if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
+      const prior = yield* toLink(previous.value);
       const token = yield* secrets
         .get(previous.value.secret_name)
         .pipe(Effect.orElseSucceed(() => Option.none()));
       yield* secrets.remove(previous.value.secret_name).pipe(Effect.ignore);
-      if (Option.isSome(token)) {
-        yield* revokeAtPeer(
-          peer.environmentId,
-          previous.value.urls_json,
-          new TextDecoder().decode(token.value),
-        );
+      // A stale row may have belonged to a different address. Never forward its token.
+      if (Option.isSome(token) && prior.urls.includes(primary)) {
+        yield* revokeAtPeer(peer.environmentId, issuer, new TextDecoder().decode(token.value));
       }
     }
     return { link: linked, alreadyLinked: false };

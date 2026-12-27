@@ -73,6 +73,14 @@ The desktop-managed SSH setup is unavailable in GedCode.
 
 ## Update a Linux server
 
+If your launcher predates 0.8.2, update it on the host. Stop the service and other processes
+using its database, back up the data directory, then [verify the Linux archive](./install.md#install-a-linux-server)
+and run `./gedcode service install` from the extracted directory with the original user and
+data directory. Older launchers can restore a failed update while the database is in use.
+
+If you already updated remotely to 0.8.2, run `gedcode service restart` on the host to start
+the new launcher. Updating the running server alone can leave the old launcher in charge.
+
 For a host running the GedCode background service, select **Update** for that machine when offered in
 **Settings → Connections** or run `gedcode update` on the host. Pass the original `--base-dir` if
 it differs from `~/.gedcode`. When the server restarts, your app reconnects once it's ready.
