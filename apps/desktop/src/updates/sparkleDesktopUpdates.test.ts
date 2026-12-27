@@ -162,7 +162,7 @@ describe("DesktopUpdates on Sparkle", () => {
           assert.equal(sparkle.bridge.installUpdateOnQuit.mock.calls.length, 0);
           assert.deepEqual(
             [...harness.installRecords.values()].map((record) => JSON.parse(record)),
-            [{ fromVersion: "1.2.3", targetVersion: "1.2.4" }],
+            [{ fromVersion: "1.2.3", targetVersion: "1.2.4", startedAt: 0 }],
           );
         }),
       ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));

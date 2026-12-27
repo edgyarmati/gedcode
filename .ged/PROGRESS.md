@@ -751,3 +751,5 @@ merge and its published squash had identical trees. Reconnected that history on 
 branch before merging the nightly. Added workspaces for GitHub Copilot, Bitbucket Data Center,
 Ghostty and state keys. Neither mobile app enters the workspace. Ged CI now uses the nightly's
 combined check command. Ged review policy and release channels stay in place.
+The WSL-only launcher installs as `gedcode` and follows the backend's runtime in
+`~/.gedcode/wsl-runtime`. The archive's internal executable remains `t3`.
