@@ -211,12 +211,15 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
       const notFound = yield* probe(a, undefined, "refuse").pipe(Effect.flip);
       expect(notFound).toMatchObject({ code: "thread_not_found", message: "No such thread." });
 
-      // Linking again ends the session it replaces on B.
-      const again = yield* b.auth.issuePairingCredential({
-        access: "read-only",
-        purpose: "peer-link",
+      // Concurrent renewals must each revoke the session they replaced.
+      const renew = Effect.gen(function* () {
+        const again = yield* b.auth.issuePairingCredential({
+          access: "read-only",
+          purpose: "peer-link",
+        });
+        yield* a.links.link({ url: b.url, pairingCode: again.credential, access: "read-only" });
       });
-      yield* a.links.link({ url: b.url, pairingCode: again.credential, access: "read-only" });
+      yield* Effect.all([renew, renew], { concurrency: "unbounded" });
       expect(yield* linkedSessions(b)).toHaveLength(1);
 
       // Unlinking ends the session on B too, instead of leaving a live credential behind.
