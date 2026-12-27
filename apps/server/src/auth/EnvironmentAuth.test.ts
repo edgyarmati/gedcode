@@ -414,6 +414,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         expect((yield* sessions.verify(renewed.access_token)).sessionId).toBe(sessionId);
 
         expect(yield* serverAuth.revokeClientSession(admin.sessionId, sessionId)).toBe(true);
+        // The request authenticated before revocation, but has yet to mint its pairing code.
+        const denied = yield* serverAuth
+          .issuePairingCredential({}, key.thumbprint, sessionId)
+          .pipe(Effect.asVoid, Effect.flip);
+        expect(denied).toMatchObject({
+          _tag: "ServerAuthInvalidCredentialError",
+          credentialFailureReason: "session_revoked",
+        });
+        expect(yield* serverAuth.listPairingLinks()).toEqual([]);
         const refused = yield* serverAuth
           .renewAccessToken(renewed.access_token, key.thumbprint, Effect.void)
           .pipe(Effect.flip);
