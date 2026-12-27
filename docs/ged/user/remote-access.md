@@ -87,7 +87,7 @@ launcher can overwrite an in-use database if an upgrade fails. For a Linux serve
 0.8.x or earlier, upgrade on the host before connecting from the new desktop app.
 
 1. Open a terminal on the server outside GedCode. [Verify and extract the signed Linux archive](./install.md#install-a-linux-server) for your CPU.
-2. Stop the service and any other processes using the database. Back up the entire GedCode data directory (normally `~/.gedcode`) before starting the new version.
+2. Run `systemctl --user stop gedcode.service` as the user who installed the service. Stop any other processes using the database. Back up the entire GedCode data directory (normally `~/.gedcode`) before starting the new version.
 3. From the extracted directory, run `./gedcode service install` as the original user. If you used a custom data directory, pass the same `--base-dir`.
 4. Confirm the service starts and your projects and threads are present before reconnecting other devices.
 
