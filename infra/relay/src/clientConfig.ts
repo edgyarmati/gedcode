@@ -1,6 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - one sha256 over two strings; Effect.Crypto is async and the digest feeds a synchronous Output.map.
-import * as NodeCrypto from "node:crypto";
-
 import * as Alchemy from "alchemy";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
@@ -8,19 +5,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 export interface RelayClientConfig {
   readonly url: string | undefined;
-  readonly mobileTracingUrl: string;
-  readonly mobileTracingDataset: string;
-  readonly mobileTracingToken: Redacted.Redacted<string>;
-  readonly clientTracingUrl: string;
-  readonly clientTracingDataset: string;
-  readonly clientTracingToken: Redacted.Redacted<string>;
-  /** Alchemy hashes JSON inputs; Redacted hides token rotation, so hash the tokens without persisting secrets. */
-  readonly tokenDigest: string;
 }
 
 export class RelayUrlUnavailableError extends Schema.TaggedError<RelayUrlUnavailableError>()(
@@ -31,17 +19,6 @@ export class RelayUrlUnavailableError extends Schema.TaggedError<RelayUrlUnavail
     return "The relay worker has no URL yet; deploy again once the worker exists.";
   }
 }
-
-const relayClientConfigEnv = (config: RelayClientConfig & { readonly url: string }) =>
-  ({
-    T3CODE_RELAY_URL: config.url,
-    T3CODE_MOBILE_OTLP_TRACES_URL: config.mobileTracingUrl,
-    T3CODE_MOBILE_OTLP_TRACES_DATASET: config.mobileTracingDataset,
-    T3CODE_MOBILE_OTLP_TRACES_TOKEN: Redacted.value(config.mobileTracingToken),
-    T3CODE_RELAY_CLIENT_OTLP_TRACES_URL: config.clientTracingUrl,
-    T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET: config.clientTracingDataset,
-    T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN: Redacted.value(config.clientTracingToken),
-  }) as const;
 
 export class EnvValueNotSingleLineError extends Schema.TaggedError<EnvValueNotSingleLineError>()(
   "EnvValueNotSingleLineError",
@@ -93,9 +70,6 @@ export function reconcileEnvFile(
 const closesQuote = (value: string, quote: string): boolean =>
   value.length > 1 && value.slice(1).includes(quote);
 
-export const tokenDigest = (tokens: ReadonlyArray<Redacted.Redacted<string>>): string =>
-  NodeCrypto.createHash("sha256").update(tokens.map(Redacted.value).join("\n")).digest("hex");
-
 export const PublishClientConfig = Alchemy.Action(
   "PublishClientConfig",
   Effect.gen(function* () {
@@ -107,13 +81,10 @@ export const PublishClientConfig = Alchemy.Action(
     return Effect.fn(function* (input: RelayClientConfig) {
       const url = input.url;
       if (url === undefined) return yield* new RelayUrlUnavailableError();
-      const entries = relayClientConfigEnv({ ...input, url });
-      // Reject line breaks in provider values to prevent injected assignments.
-      for (const [name, value] of Object.entries(entries)) {
-        if (/[\r\n]/u.test(value)) return yield* new EnvValueNotSingleLineError({ key: name });
-      }
+      if (/[\r\n]/u.test(url))
+        return yield* new EnvValueNotSingleLineError({ key: "T3CODE_RELAY_URL" });
       const existing = (yield* fs.exists(target)) ? yield* fs.readFileString(target) : "";
-      yield* fs.writeFileString(target, reconcileEnvFile(existing, entries));
+      yield* fs.writeFileString(target, reconcileEnvFile(existing, { T3CODE_RELAY_URL: url }));
       yield* Console.log(`Wrote relay client configuration to ${target}`);
       return { path: target };
     });

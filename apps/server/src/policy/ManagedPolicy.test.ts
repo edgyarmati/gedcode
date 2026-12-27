@@ -65,12 +65,11 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
       );
       assert.deepEqual(policy.summary?.limits, {
         webhookTasks: false,
-        telemetry: true,
         previewTunnel: false,
       });
       assert.equal(ManagedPolicy.deniedBy(policy, "webhookTasks"), "Example Corp");
       assert.equal(ManagedPolicy.deniedBy(policy, "previewTunnel"), "Example Corp");
-      assert.isUndefined(ManagedPolicy.deniedBy(policy, "telemetry"));
+      assert.isUndefined(ManagedPolicy.deniedBy(policy, "worktreeLayoutCommands"));
     }),
   );
 
@@ -147,7 +146,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
               },
             },
           }),
-          // Startup reads OTLP endpoints before the policy, and environment variables outrank them.
+          // Old exporter settings cannot be reactivated through managed policy.
           JSON.stringify({
             ...base,
             settings: { "observability.otlpTracesUrl": { value: "", locked: true } },
@@ -168,7 +167,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
       assert.include(reasons[10], 'lock "worktreeCleanup" too');
       assert.include(reasons[11], 'lock "providerInstances.codex" as a whole');
       assert.include(reasons[12], "holds a credential");
-      assert.include(reasons[13], "a policy cannot override");
+      assert.include(reasons[13], "not a setting this version can manage");
     }),
   );
 

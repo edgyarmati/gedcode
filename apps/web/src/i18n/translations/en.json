@@ -121,74 +121,8 @@
     " on the server."
   ],
   "a279312cbf1d834e": "Waiting in the original thread",
-  "ba8d5d38bac36bdf": "Sent",
   "d9fb5f81e4193e31": "Not sent",
-  "f41c35d5ff8f3efe": "Closed without sending",
-  "d71f604a01deec35": "Bug",
-  "000365af57580164": "Confusing",
-  "a76918a50ac00025": "Missing capability",
-  "394b8854a9fa8262": "Wrong docs",
   "1ba73c78066f8f9d": "Other",
-  "9dcc6e2b130570c0": "Kind",
-  "54fd6e1ac343fa04": "About",
-  "4f7ce0311aa2eebb": "Expected",
-  "1e2bc318e2c6a87e": "Happened",
-  "5c8950f0d328c8dd": "Did instead",
-  "e8dda92caec01b81": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["speaker"], " · ", ["count"], " character"],
-        "other": [["speaker"], " · ", ["count"], " characters"]
-      }
-    ]
-  ],
-  "aafff7419638bdb2": "You",
-  "a0ad371da6de2f3a": "Agent",
-  "0138afc38349e6f1": ["Turn ", ["turn"], " · ", ["what"]],
-  "002e57c78faf6dad": [
-    "Outline of ",
-    [
-      "turns",
-      "plural",
-      {
-        "one": [["turns"], " recent turn"],
-        "other": [["turns"], " recent turns"]
-      }
-    ],
-    ", ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "=0": "no message text",
-        "one": "message text of the last turn",
-        "other": ["message text of the last ", ["textTurns"], " turns"]
-      }
-    ],
-    [
-      "truncated",
-      "select",
-      {
-        "other": "",
-        "yes": ", shortened to fit"
-      }
-    ]
-  ],
-  "3f8711cdeceda043": [
-    "Adds the text of your messages and the agent's replies in the last ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "one": "turn",
-        "other": [["textTurns"], " turns"]
-      }
-    ],
-    "."
-  ],
-  "064af21492c230de": "Could not send your answer. Try again.",
   "d07e2b7e8fb4477a": "The file could not be loaded. Reconnect and try again.",
   "efae3b7c2acd13c8": "Preview cancelled.",
   "3e707505cd7d6d4c": "Streaming file previews are unavailable in this runtime.",
@@ -3534,12 +3468,6 @@
     ]
   ],
   "5b5ed7a7a3fd3c62": "Goal set",
-  "50a7302620702fd1": "Sending feedback to OpenAI...",
-  "56b08973f1be2a25": "Feedback sent to OpenAI",
-  "46192a8d0101dc1d": ["Thread ID: ", ["feedbackId"]],
-  "dd07bcf545851ad4": "Could not send feedback to OpenAI",
-  "b194c0c461e28712": ["Feedback sent to OpenAI.\n\nThread ID: `", ["feedbackId"], "`"],
-  "a1dbcb6bfbe48af8": ["Could not send feedback to OpenAI.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "An error occurred.",
   "7c3356f5c9b20257": "<1m",
   "be0b1613de92e6ea": [["count"], "m"],
@@ -5512,7 +5440,6 @@
   "dd4c9171aa1932db": "Context handed off",
   "93518930036bf744": "Thread forked",
   "680804065f42e3a9": "Thread created",
-  "40a7e6fe2f6fce24": "Feedback for the T3 team",
   "fd895c390f33d87d": "Move this thread",
   "804788512db53b4b": ["Link ", ["target"]],
   "3731506899160dae": "Tool call",
@@ -6480,7 +6407,6 @@
   "4cf9f622f256004d": "Workspace folder missing",
   "4a57287a5c4bd4c6": "Preparing machine",
   "0d6d366bbbfd7ebe": "Rewinding conversation",
-  "5fe8a6634a3529f6": "Sending feedback",
   "67a503b54c93e830": "Messages loading",
   "1d71de619ed453a1": "Preparing worktree",
   "14e47f82040ceff1": "Clipboard API is unavailable while copying command.",
@@ -8986,7 +8912,6 @@
   "8911e168161fd65e": "Desktop WSL state is unavailable.",
   "540fd44cfe628730": "Failed to load WSL state.",
   "857a246a038cdef7": "The project did not appear in the desktop app.",
-  "408c27891222a45e": [["organization"], " turned off product usage data."],
   "004b2b37fbbf025e": ["Managed by ", ["organization"], "."],
   "32fc030f2962f0cf": "Connect to this server to check releases.",
   "14cba9a2080ebbc9": "This server does not support registry lookups. Update it before switching tracks.",
@@ -9411,11 +9336,6 @@
   "c073826b4a985c97": "No matching command.",
   "4d6e99a8f2d89906": "Open provider settings",
   "4a2910e1cc245da8": "No provider available",
-  "bfe31dadc9126bc6": "Clipboard API is unavailable while copying Codex feedback thread ID.",
-  "d76cb55304e8b30c": "Failed to copy Codex feedback thread ID to the clipboard.",
-  "868c5460ca1ae356": "Could not copy thread ID",
-  "134dda79db45a126": "Copy ID",
-  "faa445c38ffaeb3f": "Dismiss feedback notice",
   "aca49af80df5d1da": ["Permissions: ", ["mode"], ". ", ["description"]],
   "a780c1b51c861343": ["Permissions: ", ["mode"]],
   "77a5a402f217da4b": "Permissions",
@@ -9610,11 +9530,6 @@
   "2b36dc7c5be8ad4e": "Next media",
   "49e543f73bb88d18": "Reconnect to this environment and open the media again.",
   "d6b607cda6d4b09c": "The environment returned an invalid media URL.",
-  "4e0710d19dfc2e7e": "Send this report to the T3 team?",
-  "87d0ae0723ba75d1": "This is everything that leaves your machine. Nothing is sent unless you press Send.",
-  "bf19826f81484328": "Include the conversation",
-  "ddb7e6f8ce99e657": "Only someone who can run agents on this machine can send or decline it.",
-  "03c1eb603c112f47": "Don't send",
   "653405e4ed498d9f": "Send",
   "a2d36524ccd2b5fb": ["Lines ", ["lineStart"], "–", ["lineEnd"]],
   "f63fb71a692af97e": "File contents",
@@ -11255,8 +11170,6 @@
   "7c4076aaba473d60": "Multiple models need a new thread in a Git project. Each gets its own worktree.",
   "84c79b5ed7054100": "Queued message not updated",
   "e18c29458a24c692": "A queued message can't move to a side chat. Remove /side or /btw to save it.",
-  "592397da9be96acd": "Start a Codex thread first",
-  "bae08e8a0a01c39a": "Send a message before you submit feedback.",
   "7d90f8c7db46c3e9": "Choose a project first",
   "b9d6cc05ed639b3c": "This draft no longer points to an available project.",
   "6526628c1a28d2a6": "Draft changed while preparing this message. Review it and send again.",
@@ -17190,11 +17103,7 @@
   "d4345c90894a3220": "Open keybindings.json",
   "e56a8d51219efaa0": "No keybindings match your search.",
   "30744965b7824336": "Off",
-  "67b629d0f2dcabdb": "When I ask",
   "7649181bd2173f19": "Automatic",
-  "a0027242afc82925": "Agents send no feedback to the T3 team.",
-  "a5660eb857f3a3e2": "When you ask, agents show you a short report about T3 Code and send it to the T3 team if you approve.",
-  "f3bab99c3035d8e4": "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
@@ -17219,8 +17128,6 @@
   "a9a30551ce8c448f": "Simlock device hosts",
   "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
-  "c883c4e2a030429c": "The selected machines use different agent feedback modes.",
-  "81db114dcfa23e26": "Agent feedback",
   "ec7623deed751c05": [
     "Share a thread with a guest who watches it live in a browser and sends messages you approve. Needs T3 Connect: sign in and link this machine in",
     " ",
@@ -18894,7 +18801,6 @@
     ". Some settings and features follow its policy."
   ],
   "4caaafb5bd6e5556": "Legal",
-  "839480a750be0623": ["How we handle your data. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Notices for dependencies, assets, and optional tools used by T3 Code.",
   "e39a57514be028e9": "Review",
   "7c0512387c3a42ea": "Stable",
@@ -19869,57 +19775,7 @@
   "a899361f5deb3476": "Any local files",
   "8c92f29a2b29adb5": "Uncommitted changes",
   "deb572d6e83f3818": "Edited tracked files",
-  "d359c0e820b71a1f": "Traces endpoint",
-  "e3c9ceb7fbf1f7e7": "Metrics endpoint",
-  "92331a279d905231": "Logs endpoint",
-  "a6fb4a7a5e002875": "Set by environment",
-  "f0381bc9a7b934d9": "Set by desktop",
-  "af08214326726066": "Off",
-  "c27287920a7628e6": ["Connected · ", ["ms"], " ms"],
-  "a93110dedc086b1c": ["Rejected · HTTP ", ["status"]],
-  "1471c1a627424816": "Timed out",
-  "ae8232a856c7a755": "OpenTelemetry export",
-  "56658a30ce5e5c0a": "Choose one environment to configure its telemetry exports.",
-  "94c6908fba9b107a": "Saved. Restart the server to apply.",
-  "9025be40db4cc87f": [
-    "This connection lacks permission to change settings on ",
-    ["environment"],
-    "."
-  ],
-  "cf24fc99165c6b36": "Enter an HTTP or HTTPS endpoint, or leave empty to disable export.",
-  "87fb0a5eaba4f3c3": ["Running: ", ["url"]],
-  "e5de18ea241cee1e": "Running: Disabled",
-  "6d0831556a517821": "Send traces, metrics, and logs to an OTLP HTTP receiver. Restart the server to apply. Environment variables override these settings.",
   "f7c3ae7a79ede728": "Test",
-  "32714b603fb8d007": [
-    "Running: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " from",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    }
-  ],
-  "8fb3727695864f33": [
-    "Running: Disabled from",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
   "97585565390197f6": "Discard",
   "9d751177d2dfe094": "Connect",
   "1be0173cb31a7f78": "Use it",
@@ -20828,10 +20684,7 @@
   "85f5f7c3376675f8": "Welcome page",
   "52cc0414cbdbfbcf": "onboarding setup first run getting started agents import projects",
   "c3bdc69d53bbc007": "Privacy policy",
-  "0c46d104588a93ed": "telemetry analytics usage data tracking legal opt out",
-  "4a235d1b7925d25e": "OTel OTLP telemetry export endpoints logs traces metrics Grafana",
   "ed563ada609c0b4a": "logs traces processes resource history failures spans cpu memory",
-  "6d39b0ef101b8992": "report bug problem t3 team send feedback agents tools automatic when i ask",
   "5201b8c26ff58c79": "keyboard shortcuts hotkeys commands bindings json",
   "fd99201d73f2bd1d": "window capture screenshot",
   "e3a45cb8f4591ace": "Include app text",
@@ -22904,5 +22757,6 @@
   "797e1de9bb2deae5": "See your agents and import projects.",
   "055ed9c0f9770e0a": "How we handle your data. GedCode collects no usage data.",
   "c4683ae1c522240f": "GedCode home",
-  "86468251595406a4": ["Update GedCode on ", ["serverLabel"]]
+  "86468251595406a4": ["Update GedCode on ", ["serverLabel"]],
+  "00dae19288adfd9b": "The /feedback command is unavailable."
 }

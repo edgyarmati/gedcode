@@ -70,6 +70,28 @@ const relaySettings: RelayConfiguration.RelayConfiguration["Service"] = {
   managedEndpointNamespace: undefined,
 };
 
+it("keeps local tracing out of relay response and CORS headers", async () => {
+  const app = HttpRouter.toWebHandler(
+    RelayHttpApi.layerDocsRedirectRoute.pipe(Layer.provide(RelayHttpApi.layerCors)),
+    {
+      disableLogger: true,
+      middleware: (effect) => RelayHttpApi.traceRelayHttpRequestWith(effect, Layer.empty),
+    },
+  );
+  try {
+    const response = await app.handler(
+      new Request(relaySettings.relayIssuer, {
+        headers: { origin: "https://client.example.test" },
+      }),
+    );
+    expect(response.headers.get("location")).toBe("/docs");
+    expect(response.headers.get("traceparent")).toBeNull();
+    expect(response.headers.get("access-control-expose-headers")).toBe("www-authenticate");
+  } finally {
+    await app.dispose();
+  }
+});
+
 describe("device listing compatibility", () => {
   it.effect("keeps v1 iOS-only while v2 returns every platform for the same account", () => {
     const iphone: RelayClientDeviceRecord = {
@@ -310,6 +332,7 @@ describe("relay client authentication", () => {
       expect(createClerkClient).toHaveBeenCalledWith({
         secretKey: "clerk-secret-key",
         publishableKey: "pk_test_test",
+        telemetry: { disabled: true },
       });
     }).pipe(
       Effect.ensuring(

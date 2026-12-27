@@ -283,8 +283,7 @@ const isPullRequestProviderError = Schema.is(PullRequestProviderError);
 const isSourceControlProviderError = Schema.is(SourceControlProviderError);
 
 /**
- * The closed reason the forge layer gave for a failure, for analytics to tell causes apart. The
- * services wrap the provider's error as `cause`, at most a few levels down.
+ * Services can wrap the provider's error as `cause` several levels down.
  */
 const forgeFailureReason = (
   error: unknown,

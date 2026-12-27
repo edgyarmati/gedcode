@@ -95,7 +95,10 @@ export const layerRemoteHttpClient = (
   fetchFn: typeof globalThis.fetch,
 ): Layer.Layer<HttpClient.HttpClient> =>
   Layer.merge(
-    FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchFn))),
+    FetchHttpClient.layer.pipe(
+      Layer.provide(Layer.succeed(HttpClient.TracerPropagationEnabled, false)),
+      Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchFn)),
+    ),
     HttpObservability.layer,
   );
 

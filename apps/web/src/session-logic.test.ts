@@ -1093,7 +1093,7 @@ describe("native provider presentation in the v2 timeline", () => {
     ).toBe("message");
   });
 
-  it("excludes checkpoint-only work from the timeline", () => {
+  it("hides checkpoints and legacy feedback requests without losing adjacent messages", () => {
     const message: OrchestrationV2TurnItem = {
       ...base,
       type: "assistant_message",
@@ -1109,8 +1109,22 @@ describe("native provider presentation in the v2 timeline", () => {
       scopeId: CheckpointScopeId.make("scope"),
       files: [],
     };
+    const feedback: OrchestrationV2TurnItem = {
+      ...base,
+      id: TurnItemId.make("feedback"),
+      type: "feedback_request",
+      feedbackStatus: "pending",
+      preview: {
+        kind: "bug",
+        subject: "Old report",
+        expected: "Done",
+        actual: "Failed",
+        workaround: "",
+        trace: null,
+      },
+    };
     const entries = deriveTimelineEntriesFromVisibleTurnItems({
-      visibleTurnItems: [visible(message), visible(checkpoint)],
+      visibleTurnItems: [visible(feedback), visible(message), visible(checkpoint)],
       optimisticMessages: [],
     });
     expect(entries.map((entry) => entry.kind)).toEqual(["message"]);

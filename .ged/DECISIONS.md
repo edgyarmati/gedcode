@@ -878,3 +878,12 @@ baseline. GedCode supports editing the first prompt after either failure when th
 received the handoff inline. Preserve that distinction when syncing the checkpoint and handoff
 code. The destination rewinds its own conversation to the start and replays the handoff.
 It cannot restore the source provider's files or resume its turn.
+
+## 2026-12-27 — Keep diagnostics local in both release lines
+
+GedCode 0.8.2 and 0.9 remove outbound telemetry, including opt-in collection. Disabling keys
+alone leaves overrides, uploads and endpoint probes available. Old policy files and recorded
+feedback cards must still decode without restoring any submission path. Keep historical database
+migrations intact. Keep logs, process diagnostics and token and cost history available to
+authorized users of the host. This decision does not change provider, pairing or update behavior.
+The nightly integration leaves Ged workflow changes, update policy and mobile builds for later.

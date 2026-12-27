@@ -9,12 +9,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Tracer from "effect/Tracer";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestConsole from "effect/testing/TestConsole";
-
-import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
-import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerConfig from "./config.ts";
@@ -26,28 +21,6 @@ import {
   maybeOpenBrowser,
   openStartupBrowser,
 } from "./serverRuntimeStartup.ts";
-
-interface ExportedRequest {
-  readonly url: string;
-  readonly headers: Readonly<Record<string, string>>;
-  readonly body: string;
-}
-
-const layerCollector = (requests: Array<ExportedRequest>) =>
-  Layer.succeed(
-    HttpClient.HttpClient,
-    HttpClient.make((request) =>
-      Effect.sync(() => {
-        requests.push({
-          url: request.url,
-          headers: request.headers,
-          body:
-            request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : "",
-        });
-        return HttpClientResponse.fromWeb(request, new Response(null, { status: 200 }));
-      }),
-    ),
-  );
 
 const layerConfig = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =>
   Layer.effect(
@@ -63,13 +36,6 @@ const layerConfig = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =
         traceBatchWindowMs: 200,
         traceMaxBytes: 1024,
         traceMaxFiles: 1,
-        otlpTracesUrl: undefined,
-        otlpMetricsUrl: undefined,
-        otlpLogsUrl: undefined,
-        otlpTracesExport: DEFAULT_SIGNAL_EXPORT,
-        otlpMetricsExport: DEFAULT_SIGNAL_EXPORT,
-        otlpLogsExport: DEFAULT_SIGNAL_EXPORT,
-        otelEnvironment: OtelEnvironment.none,
         cwd: baseDir,
         baseDir,
         ...derivedPaths,
@@ -94,17 +60,8 @@ const layerConfig = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =
     }),
   ).pipe(Layer.provide(NodePath.layer));
 
-/**
- * Runs `program` (one log line by default) inside a span so the tracer logger
- * has somewhere to attach an event, then reports both what the collector
- * received and what landed on the span.
- */
-const logInSpanThrough = (
-  overrides: Partial<ServerConfig.ServerConfig["Service"]>,
-  program: Effect.Effect<void> = Effect.log("server logger under test"),
-) =>
+const recordTrace = (program: Effect.Effect<void>) =>
   Effect.gen(function* () {
-    const requests: Array<ExportedRequest> = [];
     const spans: Array<Tracer.NativeSpan> = [];
     const layerTracer = Layer.succeed(
       Tracer.Tracer,
@@ -119,37 +76,22 @@ const logInSpanThrough = (
     yield* program.pipe(
       Effect.withSpan("server-logger-test"),
       Effect.provide(
-        Layer.mergeAll(
-          ServerLogger.layer.pipe(
-            Layer.provide(layerConfig(overrides)),
-            Layer.provide(layerCollector(requests)),
-          ),
-          layerTracer,
-        ),
+        Layer.mergeAll(ServerLogger.layer.pipe(Layer.provide(layerConfig({}))), layerTracer),
       ),
     );
-    return { requests, spans };
+    return JSON.stringify(
+      spans.map((span) => ({
+        name: span.name,
+        events: span.events.map(([name, , attributes]) => [name, attributes]),
+        exit:
+          span.status._tag === "Ended" && Exit.isFailure(span.status.exit)
+            ? Cause.pretty(span.status.exit.cause)
+            : null,
+      })),
+    );
   });
 
 describe("ServerLoggerLive", () => {
-  it.effect("exports logged request failures without their connection tickets", () =>
-    Effect.gen(function* () {
-      const { requests } = yield* logInSpanThrough(
-        { otlpLogsUrl: "https://collector.example.com/v1/logs" },
-        Effect.logError(
-          Cause.die(
-            new Error("RequestParseError (GET /ws?wsTicket=ticket-secret&dpop=proof-secret)"),
-          ),
-        ),
-      );
-
-      const body = requests.map((request) => request.body).join("\n");
-      assert.include(body, "wsTicket=<redacted>&dpop=<redacted>");
-      assert.notInclude(body, "ticket-secret");
-      assert.notInclude(body, "proof-secret");
-    }),
-  );
-
   describe("startup pairing URL", () => {
     const pairingToken = "PAIRTOKEN7Q4K9";
     const pairingUrl = `http://localhost:3773/pair#token=${pairingToken}`;
@@ -157,16 +99,11 @@ describe("ServerLoggerLive", () => {
       Effect.andThen(logBrowserAutoOpenUnavailable),
     );
 
-    it.effect("prints the full URL but keeps its token out of exported log records", () =>
+    it.effect("prints the full URL but keeps its token out of local traces", () =>
       Effect.gen(function* () {
-        const { requests } = yield* logInSpanThrough(
-          { otlpLogsUrl: "https://collector.example.com/v1/logs" },
-          announce,
-        );
-
-        const body = requests.map((request) => request.body).join("\n");
-        assert.include(body, "Authentication required");
-        assert.notInclude(body, pairingToken);
+        const recorded = yield* recordTrace(announce);
+        assert.include(recorded, "Authentication required");
+        assert.notInclude(recorded, pairingToken);
         const printed = (yield* TestConsole.logLines).map((line) =>
           Array.isArray(line) ? line.join(" ") : String(line),
         );
@@ -221,18 +158,7 @@ describe("ServerLoggerLive", () => {
             ),
           ),
         );
-        const { spans } = yield* logInSpanThrough({}, failingLaunch);
-
-        const recorded = JSON.stringify(
-          spans.map((span) => ({
-            name: span.name,
-            events: span.events.map(([name, , attributes]) => [name, attributes]),
-            exit:
-              span.status._tag === "Ended" && Exit.isFailure(span.status.exit)
-                ? Cause.pretty(span.status.exit.cause)
-                : null,
-          })),
-        );
+        const recorded = yield* recordTrace(failingLaunch);
         assert.include(recorded, "browser auto-open unavailable");
         assert.notInclude(recorded, pairingToken);
       }),

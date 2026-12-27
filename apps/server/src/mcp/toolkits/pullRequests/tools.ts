@@ -29,7 +29,6 @@ import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
-import * as ToolFailures from "../../ToolFailures.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as GitManager from "../../../git/GitManager.ts";
@@ -137,17 +136,6 @@ export class PullRequestGuideFailedError extends Schema.TaggedError<PullRequestG
   }
 }
 
-/** The codes analytics reports for a host's refusal, by the reason the forge layer gave. */
-const FORGE_FAILURE_CODES = {
-  "missing-tool": "PullRequestForgeToolMissing",
-  unauthenticated: "PullRequestForgeUnauthenticated",
-  forbidden: "PullRequestForgeForbidden",
-  "rate-limited": "PullRequestForgeRateLimited",
-  "not-found": "PullRequestForgeNotFound",
-  unreachable: "PullRequestForgeUnreachable",
-  invalid: "PullRequestForgeInvalid",
-} as const satisfies Record<SourceControlFailureReason, string>;
-
 export class PullRequestForgeError extends Schema.TaggedError<PullRequestForgeError>()(
   "PullRequestForgeError",
   {
@@ -158,10 +146,6 @@ export class PullRequestForgeError extends Schema.TaggedError<PullRequestForgeEr
 ) {
   override get message(): string {
     return this.detail ?? "Could not read this thread's project.";
-  }
-
-  get [ToolFailures.FailureCode](): string {
-    return this.reason === undefined ? this._tag : FORGE_FAILURE_CODES[this.reason];
   }
 }
 

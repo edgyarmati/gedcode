@@ -140,82 +140,8 @@
     " na serwerze."
   ],
   "a279312cbf1d834e": "Oczekiwanie w pierwotnym wątku",
-  "ba8d5d38bac36bdf": "Wysłano",
   "d9fb5f81e4193e31": "Nie wysłano",
-  "f41c35d5ff8f3efe": "Zamknięto bez wysyłania",
-  "d71f604a01deec35": "Błąd",
-  "000365af57580164": "Mylące",
-  "a76918a50ac00025": "Brakująca funkcja",
-  "394b8854a9fa8262": "Błędna dokumentacja",
   "1ba73c78066f8f9d": "Inne",
-  "9dcc6e2b130570c0": "Rodzaj",
-  "54fd6e1ac343fa04": "Temat",
-  "4f7ce0311aa2eebb": "Oczekiwane",
-  "1e2bc318e2c6a87e": "Co się stało",
-  "5c8950f0d328c8dd": "Zrobił zamiast tego",
-  "e8dda92caec01b81": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["speaker"], " · ", ["count"], " znaki"],
-        "many": [["speaker"], " · ", ["count"], " znaków"],
-        "one": [["speaker"], " · ", ["count"], " znak"],
-        "other": [["speaker"], " · ", ["count"], " znaków"]
-      }
-    ]
-  ],
-  "aafff7419638bdb2": "Ty",
-  "a0ad371da6de2f3a": "Agent",
-  "0138afc38349e6f1": ["Tura ", ["turn"], " · ", ["what"]],
-  "002e57c78faf6dad": [
-    "Zarys: ",
-    [
-      "turns",
-      "plural",
-      {
-        "few": [["turns"], " ostatnie tury"],
-        "many": [["turns"], " ostatnich tur"],
-        "one": [["turns"], " ostatnia tura"],
-        "other": [["turns"], " ostatnich tur"]
-      }
-    ],
-    ", ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "=0": "brak tekstu wiadomości",
-        "few": ["tekst ostatnich ", ["textTurns"], " tur"],
-        "many": ["tekst ostatnich ", ["textTurns"], " tur"],
-        "one": "tekst ostatniej tury",
-        "other": ["tekst ostatnich ", ["textTurns"], " tur"]
-      }
-    ],
-    [
-      "truncated",
-      "select",
-      {
-        "other": "",
-        "yes": ", skrócono, by zmieścić"
-      }
-    ]
-  ],
-  "3f8711cdeceda043": [
-    "Dodaje tekst Twoich wiadomości i odpowiedzi agenta ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "few": ["z ostatnich ", ["textTurns"], " wymian"],
-        "many": ["z ostatnich ", ["textTurns"], " wymian"],
-        "one": "z ostatniej wymiany",
-        "other": ["z ostatnich ", ["textTurns"], " wymian"]
-      }
-    ],
-    "."
-  ],
-  "064af21492c230de": "Nie udało się wysłać odpowiedzi. Spróbuj ponownie.",
   "d07e2b7e8fb4477a": "Nie udało się wczytać pliku. Połącz się ponownie i spróbuj jeszcze raz.",
   "efae3b7c2acd13c8": "Anulowano podgląd.",
   "3e707505cd7d6d4c": "Strumieniowe podglądy plików są niedostępne w tym środowisku uruchomieniowym.",
@@ -4295,12 +4221,6 @@
     ]
   ],
   "5b5ed7a7a3fd3c62": "Cel ustawiony",
-  "50a7302620702fd1": "Wysyłanie opinii do OpenAI...",
-  "56b08973f1be2a25": "Opinia wysłana do OpenAI",
-  "46192a8d0101dc1d": ["Identyfikator wątku: ", ["feedbackId"]],
-  "dd07bcf545851ad4": "Nie udało się wysłać opinii do OpenAI",
-  "b194c0c461e28712": ["Opinia wysłana do OpenAI.\n\nIdentyfikator wątku: `", ["feedbackId"], "`"],
-  "a1dbcb6bfbe48af8": ["Nie udało się wysłać opinii do OpenAI.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "Wystąpił błąd.",
   "7c3356f5c9b20257": "<1 min",
   "be0b1613de92e6ea": [["count"], " min"],
@@ -6320,7 +6240,6 @@
   "dd4c9171aa1932db": "Kontekst przekazany",
   "93518930036bf744": "Wątek sforkowany",
   "680804065f42e3a9": "Utworzono wątek",
-  "40a7e6fe2f6fce24": "Opinia dla zespołu T3",
   "fd895c390f33d87d": "Przenieś ten wątek",
   "804788512db53b4b": ["Podłącz ", ["target"]],
   "3731506899160dae": "Wywołanie narzędzia",
@@ -7344,7 +7263,6 @@
   "4cf9f622f256004d": "Brak folderu roboczego",
   "4a57287a5c4bd4c6": "Przygotowywanie komputera",
   "0d6d366bbbfd7ebe": "Cofanie rozmowy",
-  "5fe8a6634a3529f6": "Wysyłanie opinii",
   "67a503b54c93e830": "Wczytywanie wiadomości",
   "1d71de619ed453a1": "Przygotowywanie worktree",
   "14e47f82040ceff1": "Clipboard API jest niedostępne podczas kopiowania polecenia.",
@@ -10082,11 +10000,6 @@
   "8911e168161fd65e": "Stan WSL desktopa jest niedostępny.",
   "540fd44cfe628730": "Nie udało się wczytać stanu WSL.",
   "857a246a038cdef7": "Projekt nie pojawił się w aplikacji desktopowej.",
-  "408c27891222a45e": [
-    "Organizacja ",
-    ["organization"],
-    " wyłączyła zbieranie danych o użytkowaniu produktu."
-  ],
   "004b2b37fbbf025e": ["Zarządzane przez ", ["organization"], "."],
   "32fc030f2962f0cf": "Połącz się z tym serwerem, aby sprawdzić wydania.",
   "14cba9a2080ebbc9": "Ten serwer nie obsługuje sprawdzania rejestru. Zaktualizuj go przed przełączeniem torów.",
@@ -10517,11 +10430,6 @@
   "c073826b4a985c97": "Brak pasującego polecenia.",
   "4d6e99a8f2d89906": "Otwórz ustawienia dostawcy",
   "4a2910e1cc245da8": "Brak dostępnego dostawcy",
-  "bfe31dadc9126bc6": "Clipboard API jest niedostępne podczas kopiowania identyfikatora wątku opinii Codex.",
-  "d76cb55304e8b30c": "Nie udało się skopiować identyfikatora wątku opinii Codex do schowka.",
-  "868c5460ca1ae356": "Nie udało się skopiować identyfikatora wątku",
-  "134dda79db45a126": "Skopiuj identyfikator",
-  "faa445c38ffaeb3f": "Zamknij informację o opinii",
   "aca49af80df5d1da": ["Uprawnienia: ", ["mode"], ". ", ["description"]],
   "a780c1b51c861343": ["Uprawnienia: ", ["mode"]],
   "77a5a402f217da4b": "Uprawnienia",
@@ -10742,11 +10650,6 @@
   "2b36dc7c5be8ad4e": "Następne multimedia",
   "49e543f73bb88d18": "Połącz ponownie z tym środowiskiem i otwórz multimedia ponownie.",
   "d6b607cda6d4b09c": "Środowisko zwróciło nieprawidłowy adres URL multimediów.",
-  "4e0710d19dfc2e7e": "Wysłać ten raport zespołowi T3?",
-  "87d0ae0723ba75d1": "To wszystko, co opuszcza Twój komputer. Nic nie zostanie wysłane, dopóki nie naciśniesz Wyślij.",
-  "bf19826f81484328": "Dołącz rozmowę",
-  "ddb7e6f8ce99e657": "Tylko ktoś, kto może uruchamiać agentów na tym komputerze, może go wysłać lub odrzucić.",
-  "03c1eb603c112f47": "Nie wysyłaj",
   "653405e4ed498d9f": "Wyślij",
   "a2d36524ccd2b5fb": ["Wiersze ", ["lineStart"], "–", ["lineEnd"]],
   "f63fb71a692af97e": "Zawartość pliku",
@@ -12455,8 +12358,6 @@
   "7c4076aaba473d60": "Wiele modeli wymaga nowego wątku w projekcie Git. Każdy dostanie własny worktree.",
   "84c79b5ed7054100": "Wiadomość w kolejce nie została zaktualizowana",
   "e18c29458a24c692": "Wiadomość w kolejce nie może przejść do czatu bocznego. Usuń /side lub /btw, aby ją zapisać.",
-  "592397da9be96acd": "Najpierw uruchom wątek Codex",
-  "bae08e8a0a01c39a": "Wyślij wiadomość przed przesłaniem opinii.",
   "7d90f8c7db46c3e9": "Najpierw wybierz projekt",
   "b9d6cc05ed639b3c": "Ta wersja robocza nie wskazuje już dostępnego projektu.",
   "6526628c1a28d2a6": "Wersja robocza zmieniła się podczas przygotowywania tej wiadomości. Przejrzyj ją i wyślij ponownie.",
@@ -18813,11 +18714,7 @@
   "d4345c90894a3220": "Otwórz keybindings.json",
   "e56a8d51219efaa0": "Żaden skrót nie pasuje do Twojego wyszukiwania.",
   "30744965b7824336": "Wyłączone",
-  "67b629d0f2dcabdb": "Kiedy o to poproszę",
   "7649181bd2173f19": "Automatyczne",
-  "a0027242afc82925": "Agenci nie wysyłają zespołowi T3 żadnych informacji zwrotnych.",
-  "a5660eb857f3a3e2": "Gdy o to poprosisz, agenci pokazują Ci krótki raport o T3 Code i wysyłają go zespołowi T3, jeśli wyrazisz zgodę.",
-  "f3bab99c3035d8e4": "Agenci zgłaszają też samodzielnie napotkane problemy z T3 Code, na przykład narzędzie T3, które zawiodło.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
@@ -18842,8 +18739,6 @@
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
   "852caba091be79ab": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego T3, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
   "eaa192350a5a77de": "Szybki checkout worktree",
-  "c883c4e2a030429c": "Wybrane komputery używają różnych trybów informacji zwrotnej agentów.",
-  "81db114dcfa23e26": "Informacje zwrotne agentów",
   "ec7623deed751c05": [
     "Udostępnij wątek gościowi, który ogląda go na żywo w przeglądarce i wysyła wiadomości przez Ciebie zatwierdzane. Wymaga T3 Connect: zaloguj się i powiąż ten komputer w",
     " ",
@@ -20561,7 +20456,6 @@
     ". Niektóre ustawienia i funkcje podlegają jej zasadom."
   ],
   "4caaafb5bd6e5556": "Informacje prawne",
-  "839480a750be0623": ["Jak przetwarzamy Twoje dane. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez T3 Code.",
   "e39a57514be028e9": "Przegląd",
   "7c0512387c3a42ea": "Stable",
@@ -21568,57 +21462,7 @@
   "a899361f5deb3476": "Dowolne lokalne pliki",
   "8c92f29a2b29adb5": "Niezacommitowane zmiany",
   "deb572d6e83f3818": "Edytowane pliki śledzone",
-  "d359c0e820b71a1f": "Punkt końcowy trace'ów",
-  "e3c9ceb7fbf1f7e7": "Punkt końcowy metryk",
-  "92331a279d905231": "Punkt końcowy logów",
-  "a6fb4a7a5e002875": "Ustawione przez środowisko",
-  "f0381bc9a7b934d9": "Ustawione przez aplikację na pulpit",
-  "af08214326726066": "Wył.",
-  "c27287920a7628e6": ["Połączono · ", ["ms"], " ms"],
-  "a93110dedc086b1c": ["Odrzucono · HTTP ", ["status"]],
-  "1471c1a627424816": "Przekroczono limit czasu",
-  "ae8232a856c7a755": "Eksport OpenTelemetry",
-  "56658a30ce5e5c0a": "Wybierz jedno środowisko, aby skonfigurować jego eksporty telemetrii.",
-  "94c6908fba9b107a": "Zapisano. Uruchom serwer ponownie, aby zastosować.",
-  "9025be40db4cc87f": [
-    "To połączenie nie ma uprawnień do zmiany ustawień na ",
-    ["environment"],
-    "."
-  ],
-  "cf24fc99165c6b36": "Podaj punkt końcowy HTTP lub HTTPS albo zostaw puste, aby wyłączyć eksport.",
-  "87fb0a5eaba4f3c3": ["Działa: ", ["url"]],
-  "e5de18ea241cee1e": "Działa: wyłączone",
-  "6d0831556a517821": "Wysyła trace'y, metryki i logi do odbiornika OTLP HTTP. Uruchom serwer ponownie, aby zastosować. Zmienne środowiskowe nadpisują te ustawienia.",
   "f7c3ae7a79ede728": "Testuj",
-  "32714b603fb8d007": [
-    "Działa: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " z",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    }
-  ],
-  "8fb3727695864f33": [
-    "Działa: wyłączone z",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
   "97585565390197f6": "Odrzuć",
   "9d751177d2dfe094": "Połącz",
   "1be0173cb31a7f78": "Użyj tego",
@@ -22590,10 +22434,7 @@
   "85f5f7c3376675f8": "Strona powitalna",
   "52cc0414cbdbfbcf": "onboarding konfiguracja pierwsze uruchomienie zaczynamy agenci import projekty",
   "c3bdc69d53bbc007": "Polityka prywatności",
-  "0c46d104588a93ed": "telemetria analityka dane użycia śledzenie kwestie prawne rezygnacja",
-  "4a235d1b7925d25e": "OTel OTLP telemetria eksport punkty końcowe logi trace'y metryki Grafana",
   "ed563ada609c0b4a": "logi trace'y procesy historia zasobów awarie spany cpu pamięć",
-  "6d39b0ef101b8992": "zgłoś błąd problem zespół t3 wyślij opinię agenci narzędzia automatycznie kiedy poproszę",
   "5201b8c26ff58c79": "skróty klawiszowe skróty komendy powiązania json",
   "fd99201d73f2bd1d": "okno przechwytywanie zrzut ekranu",
   "e3a45cb8f4591ace": "Dołącz tekst aplikacji",
@@ -24833,5 +24674,6 @@
   "797e1de9bb2deae5": "Zobacz swoje agenty i zaimportuj projekty.",
   "055ed9c0f9770e0a": "Jak przetwarzamy Twoje dane. GedCode nie zbiera danych o użytkowaniu.",
   "c4683ae1c522240f": "Strona główna GedCode",
-  "86468251595406a4": ["Zaktualizuj GedCode na ", ["serverLabel"]]
+  "86468251595406a4": ["Zaktualizuj GedCode na ", ["serverLabel"]],
+  "00dae19288adfd9b": "Polecenie /feedback jest niedostępne."
 }

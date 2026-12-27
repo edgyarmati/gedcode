@@ -140,74 +140,8 @@
     " auf dem Server."
   ],
   "a279312cbf1d834e": "Wartet im ursprünglichen Thread",
-  "ba8d5d38bac36bdf": "Gesendet",
   "d9fb5f81e4193e31": "Nicht gesendet",
-  "f41c35d5ff8f3efe": "Ohne Senden geschlossen",
-  "d71f604a01deec35": "Fehler",
-  "000365af57580164": "Unverständlich",
-  "a76918a50ac00025": "Fehlende Funktion",
-  "394b8854a9fa8262": "Falsche Dokumentation",
   "1ba73c78066f8f9d": "Sonstiges",
-  "9dcc6e2b130570c0": "Art",
-  "54fd6e1ac343fa04": "Betreff",
-  "4f7ce0311aa2eebb": "Erwartet",
-  "1e2bc318e2c6a87e": "Tatsächlich passiert",
-  "5c8950f0d328c8dd": "Stattdessen getan",
-  "e8dda92caec01b81": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["speaker"], " · ", ["count"], " Zeichen"],
-        "other": [["speaker"], " · ", ["count"], " Zeichen"]
-      }
-    ]
-  ],
-  "aafff7419638bdb2": "Du",
-  "a0ad371da6de2f3a": "Agent",
-  "0138afc38349e6f1": ["Runde ", ["turn"], " · ", ["what"]],
-  "002e57c78faf6dad": [
-    "Übersicht über ",
-    [
-      "turns",
-      "plural",
-      {
-        "one": [["turns"], " letzte Runde"],
-        "other": [["turns"], " letzte Runden"]
-      }
-    ],
-    ", ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "=0": "ohne Nachrichtentext",
-        "one": "mit dem Nachrichtentext der letzten Runde",
-        "other": ["mit den Nachrichtentexten der letzten ", ["textTurns"], " Runden"]
-      }
-    ],
-    [
-      "truncated",
-      "select",
-      {
-        "other": "",
-        "yes": ", passend gekürzt"
-      }
-    ]
-  ],
-  "3f8711cdeceda043": [
-    "Fügt den Text deiner Nachrichten und der Antworten des Agenten aus ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "one": "der letzten Runde",
-        "other": ["den letzten ", ["textTurns"], " Runden"]
-      }
-    ],
-    " hinzu."
-  ],
-  "064af21492c230de": "Deine Antwort konnte nicht gesendet werden. Versuche es erneut.",
   "d07e2b7e8fb4477a": "Die Datei konnte nicht geladen werden. Verbinde dich erneut und versuch es noch einmal.",
   "efae3b7c2acd13c8": "Vorschau abgebrochen.",
   "3e707505cd7d6d4c": "Streamende Dateivorschauen sind in dieser Laufzeitumgebung nicht verfügbar.",
@@ -3656,12 +3590,6 @@
     ]
   ],
   "5b5ed7a7a3fd3c62": "Ziel festgelegt",
-  "50a7302620702fd1": "Feedback wird an OpenAI gesendet...",
-  "56b08973f1be2a25": "Feedback an OpenAI gesendet",
-  "46192a8d0101dc1d": ["Thread-ID: ", ["feedbackId"]],
-  "dd07bcf545851ad4": "Feedback konnte nicht an OpenAI gesendet werden",
-  "b194c0c461e28712": ["Feedback an OpenAI gesendet.\n\nThread-ID: `", ["feedbackId"], "`"],
-  "a1dbcb6bfbe48af8": ["Feedback konnte nicht an OpenAI gesendet werden.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "Ein Fehler ist aufgetreten.",
   "7c3356f5c9b20257": "<1 Min.",
   "be0b1613de92e6ea": [["count"], " Min."],
@@ -5672,7 +5600,6 @@
   "dd4c9171aa1932db": "Kontext übergeben",
   "93518930036bf744": "Thread geforkt",
   "680804065f42e3a9": "Thread erstellt",
-  "40a7e6fe2f6fce24": "Feedback für das T3-Team",
   "fd895c390f33d87d": "Diesen Thread verschieben",
   "804788512db53b4b": [["target"], " verknüpfen"],
   "3731506899160dae": "Tool-Aufruf",
@@ -6683,7 +6610,6 @@
   "4cf9f622f256004d": "Arbeitsordner fehlt",
   "4a57287a5c4bd4c6": "Rechner wird vorbereitet",
   "0d6d366bbbfd7ebe": "Unterhaltung wird zurückgespult",
-  "5fe8a6634a3529f6": "Feedback wird gesendet",
   "67a503b54c93e830": "Nachrichten werden geladen",
   "1d71de619ed453a1": "Worktree wird vorbereitet",
   "14e47f82040ceff1": "Die Zwischenablage-API ist beim Kopieren des Befehls nicht verfügbar.",
@@ -9219,7 +9145,6 @@
   "8911e168161fd65e": "Der WSL-Status des Desktops ist nicht verfügbar.",
   "540fd44cfe628730": "Der WSL-Status konnte nicht geladen werden.",
   "857a246a038cdef7": "Das Projekt ist nicht in der Desktop-App erschienen.",
-  "408c27891222a45e": [["organization"], " hat Produktnutzungsdaten deaktiviert."],
   "004b2b37fbbf025e": ["Verwaltet von ", ["organization"], "."],
   "32fc030f2962f0cf": "Verbinde dich mit diesem Server, um nach Releases zu suchen.",
   "14cba9a2080ebbc9": "Dieser Server unterstützt keine Registry-Abfragen. Aktualisiere ihn, bevor du den Kanal wechselst.",
@@ -9644,11 +9569,6 @@
   "c073826b4a985c97": "Kein passender Befehl.",
   "4d6e99a8f2d89906": "Anbietereinstellungen öffnen",
   "4a2910e1cc245da8": "Kein Anbieter verfügbar",
-  "bfe31dadc9126bc6": "Die Zwischenablage-API ist beim Kopieren der Codex-Feedback-Thread-ID nicht verfügbar.",
-  "d76cb55304e8b30c": "Die Codex-Feedback-Thread-ID konnte nicht in die Zwischenablage kopiert werden.",
-  "868c5460ca1ae356": "Thread-ID konnte nicht kopiert werden",
-  "134dda79db45a126": "ID kopieren",
-  "faa445c38ffaeb3f": "Feedback-Hinweis schließen",
   "aca49af80df5d1da": ["Berechtigungen: ", ["mode"], ". ", ["description"]],
   "a780c1b51c861343": ["Berechtigungen: ", ["mode"]],
   "77a5a402f217da4b": "Berechtigungen",
@@ -9860,11 +9780,6 @@
   "2b36dc7c5be8ad4e": "Nächstes Medium",
   "49e543f73bb88d18": "Verbinde dich erneut mit dieser Umgebung und öffne das Medium noch einmal.",
   "d6b607cda6d4b09c": "Die Umgebung hat eine ungültige Medien-URL zurückgegeben.",
-  "4e0710d19dfc2e7e": "Diesen Bericht an das T3-Team senden?",
-  "87d0ae0723ba75d1": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden klickst, wird etwas gesendet.",
-  "bf19826f81484328": "Unterhaltung mitsenden",
-  "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
-  "03c1eb603c112f47": "Nicht senden",
   "653405e4ed498d9f": "Senden",
   "a2d36524ccd2b5fb": ["Zeilen ", ["lineStart"], "–", ["lineEnd"]],
   "f63fb71a692af97e": "Dateiinhalt",
@@ -11555,8 +11470,6 @@
   "7c4076aaba473d60": "Mehrere Modelle brauchen einen neuen Thread in einem Git-Projekt. Jedes erhält einen eigenen Worktree.",
   "84c79b5ed7054100": "Nachricht in der Warteschlange nicht aktualisiert",
   "e18c29458a24c692": "Eine eingereihte Nachricht kann nicht in einen Nebenchat verschoben werden. Entferne /side oder /btw, um sie zu speichern.",
-  "592397da9be96acd": "Starte zuerst einen Codex-Thread",
-  "bae08e8a0a01c39a": "Sende eine Nachricht, bevor du Feedback gibst.",
   "7d90f8c7db46c3e9": "Wähle zuerst ein Projekt",
   "b9d6cc05ed639b3c": "Dieser Entwurf verweist nicht mehr auf ein verfügbares Projekt.",
   "6526628c1a28d2a6": "Der Entwurf hat sich während der Vorbereitung dieser Nachricht geändert. Prüfe ihn und sende erneut.",
@@ -17477,11 +17390,7 @@
   "d4345c90894a3220": "keybindings.json öffnen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
   "30744965b7824336": "Aus",
-  "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "7649181bd2173f19": "Automatisch",
-  "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
-  "a5660eb857f3a3e2": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über T3 Code und senden ihn mit deiner Zustimmung an das T3-Team.",
-  "f3bab99c3035d8e4": "Agenten melden auch selbstständig Probleme mit T3 Code, auf die sie stoßen, etwa ein fehlgeschlagenes T3-Tool.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
@@ -17506,8 +17415,6 @@
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
   "852caba091be79ab": "Auf einem Mac neue Worktrees aus einem im T3-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
-  "c883c4e2a030429c": "Die ausgewählten Rechner verwenden unterschiedliche Modi für Agenten-Feedback.",
-  "81db114dcfa23e26": "Agenten-Feedback",
   "ec7623deed751c05": [
     "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Erfordert T3 Connect: Melde dich an und verknüpfe diesen Rechner unter",
     " ",
@@ -19179,7 +19086,6 @@
     " verwaltet. Einige Einstellungen und Funktionen folgen deren Richtlinie."
   ],
   "4caaafb5bd6e5556": "Rechtliches",
-  "839480a750be0623": ["Wie wir mit deinen Daten umgehen. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die T3 Code verwendet.",
   "e39a57514be028e9": "Review",
   "7c0512387c3a42ea": "Stable",
@@ -20165,57 +20071,7 @@
   "a899361f5deb3476": "Beliebige lokale Dateien",
   "8c92f29a2b29adb5": "Nicht committete Änderungen",
   "deb572d6e83f3818": "Bearbeitete versionierte Dateien",
-  "d359c0e820b71a1f": "Traces-Endpunkt",
-  "e3c9ceb7fbf1f7e7": "Metriken-Endpunkt",
-  "92331a279d905231": "Logs-Endpunkt",
-  "a6fb4a7a5e002875": "Durch Umgebung festgelegt",
-  "f0381bc9a7b934d9": "Durch Desktop festgelegt",
-  "af08214326726066": "Aus",
-  "c27287920a7628e6": ["Verbunden · ", ["ms"], " ms"],
-  "a93110dedc086b1c": ["Abgelehnt · HTTP ", ["status"]],
-  "1471c1a627424816": "Zeitüberschreitung",
-  "ae8232a856c7a755": "OpenTelemetry-Export",
-  "56658a30ce5e5c0a": "Wähle eine Umgebung, um ihre Telemetrie-Exporte zu konfigurieren.",
-  "94c6908fba9b107a": "Gespeichert. Starte den Server neu, um es anzuwenden.",
-  "9025be40db4cc87f": [
-    "Dieser Verbindung fehlt die Berechtigung, Einstellungen auf ",
-    ["environment"],
-    " zu ändern."
-  ],
-  "cf24fc99165c6b36": "Gib einen HTTP- oder HTTPS-Endpunkt ein oder lass das Feld leer, um den Export zu deaktivieren.",
-  "87fb0a5eaba4f3c3": ["Aktiv: ", ["url"]],
-  "e5de18ea241cee1e": "Laufend: Deaktiviert",
-  "6d0831556a517821": "Traces, Metriken und Logs an einen OTLP-HTTP-Empfänger senden. Starte den Server neu, um es anzuwenden. Umgebungsvariablen überschreiben diese Einstellungen.",
   "f7c3ae7a79ede728": "Testen",
-  "32714b603fb8d007": [
-    "Aktiv: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " aus",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    }
-  ],
-  "8fb3727695864f33": [
-    "Laufend: Deaktiviert über",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
   "97585565390197f6": "Verwerfen",
   "9d751177d2dfe094": "Verbinden",
   "1be0173cb31a7f78": "Verwenden",
@@ -21162,10 +21018,7 @@
   "85f5f7c3376675f8": "Willkommensseite",
   "52cc0414cbdbfbcf": "onboarding einrichtung erster start erste schritte agenten import projekte",
   "c3bdc69d53bbc007": "Datenschutzerklärung",
-  "0c46d104588a93ed": "telemetrie analyse nutzungsdaten tracking rechtliches deaktivieren",
-  "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
   "ed563ada609c0b4a": "logs traces prozesse ressourcenverlauf fehler spans cpu speicher",
-  "6d39b0ef101b8992": "bericht fehler problem t3 team senden feedback agenten tools automatisch wenn ich darum bitte",
   "5201b8c26ff58c79": "tastenkürzel hotkeys befehle tastenzuweisungen json",
   "fd99201d73f2bd1d": "fenster aufnahme bildschirmfoto",
   "e3a45cb8f4591ace": "App-Text einbeziehen",
@@ -23270,5 +23123,6 @@
   "797e1de9bb2deae5": "Sieh deine Agenten und importiere Projekte.",
   "055ed9c0f9770e0a": "Wie wir mit deinen Daten umgehen. GedCode erfasst keine Nutzungsdaten.",
   "c4683ae1c522240f": "GedCode-Startseite",
-  "86468251595406a4": ["GedCode auf ", ["serverLabel"], " aktualisieren"]
+  "86468251595406a4": ["GedCode auf ", ["serverLabel"], " aktualisieren"],
+  "00dae19288adfd9b": "Der Befehl /feedback ist nicht verfügbar."
 }

@@ -733,3 +733,10 @@ New review branches start from the fetched ref, fresh scheduled runs keep moving
 provider or transport failures, and worktrees stay protected if the durable settle-script
 dequeue fails. Thread list pages use the MCP result size budget and resume at the first
 omitted thread.
+
+## 2026-12-27 — Local 0.8.2 checkpoint
+
+Backported peer replacement and revocation, interrupted worktree recovery, scheduled task
+cancellation, shared checkout protections and Git and history performance fixes from published
+nightlies through `v0.1.19-nightly.20261227.6885`. Removed external telemetry and feedback
+submission across the product while retaining local troubleshooting and usage history.

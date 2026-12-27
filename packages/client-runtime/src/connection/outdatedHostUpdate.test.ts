@@ -137,10 +137,9 @@ describe("updateOutdatedHost", () => {
 
       const sockets: Array<OutdatedHostSocket> = [];
       let served: ExecutionEnvironmentDescriptor = descriptor(undefined, "0.0.45");
-      const socketConnection = yield* resolveDirectBearerWebSocketConnection({
+      const socketConnection = resolveDirectBearerWebSocketConnection({
         wsBaseUrl: TARGET.wsBaseUrl,
         bearerToken: "paired-token",
-        connectionMethod: "direct",
       });
       const entries = yield* SubscriptionRef.make<
         ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>

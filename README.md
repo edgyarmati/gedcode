@@ -96,10 +96,13 @@ its own [contribution guide](./CONTRIBUTING.md).
 
 ## Privacy
 
-GedCode collects no usage analytics and has no accounts or servers of its own. It talks to the
-network for the coding agents you run (each through its own provider and your own credentials),
-and to this repository on GitHub for update checks, release downloads and the model list. Your
-projects, threads and settings stay on the machine that runs the GedCode server.
+GedCode does not send product analytics, feedback reports, crash reports, or diagnostic traces
+and metrics. There is no opt-in. Logs, resource counters, and token and cost history remain
+available on your server and to authorized clients.
+
+Network features still contact the services you use, including coding providers, paired machines,
+and configured relays. GedCode also contacts GitHub for updates, downloads, and the model list.
+Providers and their tools have their own privacy policies.
 
 ## License
 

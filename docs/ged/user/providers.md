@@ -43,8 +43,7 @@ this setup. Use a completely separate CODEX_HOME path, with no shadow home, for 
 configuration. Switch accounts in an existing thread from its model picker.
 
 Codex can ask a question and keep working; answer it in the thread's question panel. When Codex hits a
-usage limit, the thread shows the window and reset time when Codex reports them. In a Codex thread,
-`/feedback` uploads the conversation and Codex logs to OpenAI.
+usage limit, the thread shows the window and reset time when Codex reports them.
 
 ## Claude
 

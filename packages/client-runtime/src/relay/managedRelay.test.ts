@@ -60,6 +60,25 @@ describe("ManagedRelayClient", () => {
     }).pipe(Effect.provide(layerManagedRelayTest(fetchFn, "http://relay.example.test")));
   });
 
+  it.effect("keeps an unexpected relay status without adopting its trace header", () => {
+    const fetchFn = () =>
+      Promise.resolve(
+        new Response(null, {
+          status: 599,
+          headers: { traceparent: "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01" },
+        }),
+      );
+    return Effect.gen(function* () {
+      const relayClient = yield* ManagedRelay.ManagedRelayClient;
+      const error = yield* relayClient
+        .listEnvironments({ clerkToken: "clerk-token" })
+        .pipe(Effect.flip);
+
+      expect(error).toMatchObject({ _tag: "ManagedRelayRequestFailedError", status: 599 });
+      expect("traceId" in error && error.traceId !== undefined).toBe(false);
+    }).pipe(Effect.provide(layerManagedRelayTest(fetchFn)));
+  });
+
   it.effect("uses a cached token while another scope waits for an exchange", () => {
     const exchangeStarted = Promise.withResolvers<void>();
     const releaseExchange = Promise.withResolvers<void>();

@@ -29,7 +29,7 @@ describe("DesktopTelemetryReceiver", () => {
       const replacement = NodeTls.rootCertificates[2]!;
       NodeTls.setDefaultCACertificates([baseline]);
       yield* fs.writeFileString(certificatePath, `${extra}\n${replacement}`);
-      const environment: NodeJS.ProcessEnv = { T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" };
+      const environment: NodeJS.ProcessEnv = {};
       const applySnapshot = makeApplyDesktopShellEnvironmentSnapshot(environment, "darwin");
       const message = {
         version: 1,
@@ -42,13 +42,11 @@ describe("DesktopTelemetryReceiver", () => {
         certificates.map((pem) => new NodeCrypto.X509Certificate(pem).fingerprint256).sort();
       yield* applySnapshot({ ...message, platform: "win32" });
       expect(fingerprints(NodeTls.getCACertificates("default"))).toEqual(fingerprints([baseline]));
-      expect(environment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING).toBe("1");
       yield* applySnapshot(message);
       expect(fingerprints(NodeTls.getCACertificates("default"))).toEqual(
         fingerprints([baseline, extra, replacement]),
       );
       expect(environment.NODE_EXTRA_CA_CERTS).toBe(certificatePath);
-      expect(environment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING).toBeUndefined();
 
       yield* fs.writeFileString(certificatePath, replacement);
       yield* applySnapshot(message);
@@ -94,34 +92,30 @@ describe("DesktopTelemetryReceiver", () => {
   );
 
   it.effect.each([
-    { platform: "darwin", discovered: true, applied: true, pending: false },
-    { platform: "darwin", discovered: false, applied: true, pending: true },
-  ])(
-    "applies platform=$platform discovered=$discovered with pending=$pending",
-    ({ platform, discovered, applied, pending }) =>
-      Effect.gen(function* () {
-        const environment: NodeJS.ProcessEnv = {
-          PATH: "/old/bin",
-          JAVA_HOME: "/old/java",
-          UNRELATED: "keep",
-          T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
-        };
-        yield* makeApplyDesktopShellEnvironmentSnapshot(
-          environment,
-          "darwin",
-        )({
-          version: 1,
-          type: "shellEnvironment",
-          platform,
-          discovered,
-          environment: { PATH: "/fresh/bin", JAVA_HOME: null },
-        });
-        expect(environment).toEqual({
-          PATH: applied ? "/fresh/bin" : "/old/bin",
-          ...(applied ? {} : { JAVA_HOME: "/old/java" }),
-          UNRELATED: "keep",
-          ...(pending ? { T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" } : {}),
-        });
-      }).pipe(Effect.provide(NodeServices.layer)),
+    { platform: "darwin", discovered: true, applied: true },
+    { platform: "darwin", discovered: false, applied: true },
+  ])("applies platform=$platform discovered=$discovered", ({ platform, discovered, applied }) =>
+    Effect.gen(function* () {
+      const environment: NodeJS.ProcessEnv = {
+        PATH: "/old/bin",
+        JAVA_HOME: "/old/java",
+        UNRELATED: "keep",
+      };
+      yield* makeApplyDesktopShellEnvironmentSnapshot(
+        environment,
+        "darwin",
+      )({
+        version: 1,
+        type: "shellEnvironment",
+        platform,
+        discovered,
+        environment: { PATH: "/fresh/bin", JAVA_HOME: null },
+      });
+      expect(environment).toEqual({
+        PATH: applied ? "/fresh/bin" : "/old/bin",
+        ...(applied ? {} : { JAVA_HOME: "/old/java" }),
+        UNRELATED: "keep",
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

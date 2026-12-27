@@ -1,12 +1,10 @@
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpMethod from "effect/http/HttpMethod";
-import * as HttpTraceContext from "effect/http/HttpTraceContext";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { withoutRedirects } from "../environments/EnvironmentConnector.ts";
@@ -85,12 +83,8 @@ export const sendUpstream = Effect.fn("upstream.sendUpstream")(function* (
 ) {
   const httpClient = yield* HttpClient.HttpClient;
   const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-  // The environment's span joins this trace. Set by hand: the client span
-  // that would propagate it is off, because it records the token in url.full.
-  const parent = yield* Effect.currentSpan.pipe(Effect.option);
   const headers: Record<string, string> = {
     ...hook.headers,
-    ...(Option.isSome(parent) ? HttpTraceContext.toHeaders(parent.value) : {}),
     [RELAY_DELIVERY_ID_HEADER]: hook.id,
     [RELAY_RECEIVED_AT_HEADER]: hook.receivedAt,
   };

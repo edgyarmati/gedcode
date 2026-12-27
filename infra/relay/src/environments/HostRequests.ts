@@ -338,6 +338,7 @@ export const layerClerkAccountAddresses = Layer.effect(
             const client = createClerkClient({
               secretKey: Redacted.value(config.clerkSecretKey),
               publishableKey: config.clerkPublishableKey,
+              telemetry: { disabled: true },
             });
             const user = await client.users.getUser(userId);
             return user.emailAddresses

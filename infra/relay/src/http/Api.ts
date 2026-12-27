@@ -17,7 +17,6 @@ import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as HttpTraceContext from "effect/http/HttpTraceContext";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpApiError from "effect/http-api/HttpApiError";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
@@ -124,24 +123,10 @@ const appendRelayDpopChallengeHeader = HttpEffect.appendPreResponseHandler((_req
   ),
 );
 
-const appendRelayTraceContextResponseHeader = Effect.gen(function* () {
-  const span = yield* Effect.currentParentSpan;
-  if (span._tag !== "Span") {
-    return;
-  }
-  const traceparent = HttpTraceContext.toHeaders(span).traceparent;
-  if (traceparent === undefined) {
-    return;
-  }
-  yield* HttpEffect.appendPreResponseHandler((_request, response) =>
-    Effect.succeed(HttpServerResponse.setHeader(response, "traceparent", traceparent)),
-  );
-}).pipe(Effect.ignore);
-
 const relayCorsMiddleware = HttpMiddleware.cors({
   allowedMethods: ["GET", "POST", "DELETE", "OPTIONS"],
-  allowedHeaders: ["authorization", "b3", "traceparent", "content-type", "dpop"],
-  exposedHeaders: ["traceparent", "www-authenticate"],
+  allowedHeaders: ["authorization", "content-type", "dpop"],
+  exposedHeaders: ["www-authenticate"],
   maxAge: 86_400,
 });
 
@@ -174,7 +159,7 @@ export const layerDocsRedirectRoute = HttpRouter.add(
   HttpServerResponse.redirect("/docs"),
 );
 
-// Finish before the mobile client's 10 s timeout so request cancellation cannot discard unexported spans.
+// Finish before the mobile client's 10 s timeout.
 const RELAY_REQUEST_DEADLINE_MS = 9_000;
 /** Allow body reading, upstream wait, and inbox hold; an API-sized deadline would drop held webhooks. */
 const RELAY_HOOK_REQUEST_DEADLINE_MS = 25_000;
@@ -214,21 +199,6 @@ const relayRequestDeadline = <E, R>(
 
 const SENDER_TRACE_HEADER = /^(traceparent|tracestate|b3|x-b3-.*)$/i;
 
-// Where the request entered Cloudflare's network. The Worker runs near its
-// database, not at this edge, so these are the only way to split relay
-// latency by where users are.
-const annotateRelayEdgeLocation = Effect.gen(function* () {
-  const request = yield* HttpServerRequest.HttpServerRequest;
-  const cf: unknown = request.source instanceof Request ? Reflect.get(request.source, "cf") : null;
-  if (typeof cf !== "object" || cf === null) return;
-  const attributes: Record<string, string> = {};
-  for (const key of ["colo", "country", "continent"] as const) {
-    const value: unknown = Reflect.get(cf, key);
-    if (typeof value === "string" && value) attributes[`relay.edge.${key}`] = value;
-  }
-  yield* Effect.annotateCurrentSpan(attributes);
-});
-
 // The method-named server span is created below; this wrapper must not add another span.
 const traceRelayHttpRequest = Effect.fnUntraced(function* <E, R>(
   httpEffect: Effect.Effect<
@@ -239,35 +209,26 @@ const traceRelayHttpRequest = Effect.fnUntraced(function* <E, R>(
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const isHook = isRelayHookPath(request.url);
-  // The span sees a copy of the request without the caller's address or user agent: the edge
-  // location above is enough to tell where users are. Hook URLs carry a secret token, so their
-  // copy is redacted too, and a webhook sender's trace context is dropped so it cannot pick the
-  // trace our relay and environment spans land in. The route still receives the original.
+  // Keep the original request for the handler. A caller cannot choose our trace,
+  // and a hook URL carries a secret token that must stay out of local spans.
   const spanRequest = request.modify({
     remoteAddress: Option.none(),
     headers: Headers.removeMany(
       request.headers,
       Object.keys(request.headers).filter(
-        (name) => name.toLowerCase() === "user-agent" || (isHook && SENDER_TRACE_HEADER.test(name)),
+        (name) => name.toLowerCase() === "user-agent" || SENDER_TRACE_HEADER.test(name),
       ),
     ),
     ...(isHook ? { url: redactRelayHookUrl(request.url) } : {}),
   });
   return yield* HttpMiddleware.tracer(
-    annotateRelayEdgeLocation.pipe(
-      Effect.andThen(appendRelayTraceContextResponseHeader),
-      Effect.andThen(
-        relayRequestDeadline(
-          httpEffect.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, request)),
-          isHook ? RELAY_HOOK_REQUEST_DEADLINE_MS : RELAY_REQUEST_DEADLINE_MS,
-        ),
-      ),
+    relayRequestDeadline(
+      httpEffect.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, request)),
+      isHook ? RELAY_HOOK_REQUEST_DEADLINE_MS : RELAY_REQUEST_DEADLINE_MS,
     ),
   ).pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, spanRequest),
     Effect.provideService(HttpMiddleware.TracerDisabledWhen, () => false),
-    // HttpMiddleware finalizes its span on the dispatcher; do not close a request-scoped exporter first.
-    Effect.ensuring(Effect.yieldNow),
   );
 });
 
@@ -1964,6 +1925,7 @@ function verifyClerkOAuthBearerToken(
       const client = createClerkClient({
         secretKey: Redacted.value(config.clerkSecretKey),
         publishableKey: config.clerkPublishableKey,
+        telemetry: { disabled: true },
       });
       const state = await client.authenticateRequest(
         new Request(config.relayIssuer, {
