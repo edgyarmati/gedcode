@@ -225,9 +225,25 @@ it.live("keeps a Git project and its sibling repository side by side", () =>
       assert.equal(yield* worktreeCount(ctx), 2);
       assert.equal(yield* worktreeCount(lib), 1);
 
-      // A file the thread left beside its checkouts keeps the folder, and the record of it.
+      // Removing the project checkout would also remove an archived thread's sibling checkout.
       const taskFolders = yield* TaskFolders.TaskFolders;
       const { root } = taskFolder;
+      state.archivedWorktreePath = path.join(root, "app", "src");
+      yield* fileSystem.makeDirectory(state.archivedWorktreePath);
+      const removal = yield* taskFolders
+        .removeIfTaskFolder({
+          cwd: ctx,
+          path: taskFolder.projectPath,
+          force: true,
+          projectCommands: "permitted",
+        })
+        .pipe(Effect.exit);
+      assert.isTrue(yield* fileSystem.exists(state.archivedWorktreePath));
+      assert.include((yield* Effect.flip(removal)).message, "still used by a thread");
+      assert.isTrue(yield* fileSystem.exists(taskFolder.projectPath));
+      delete state.archivedWorktreePath;
+
+      // A file the thread left beside its checkouts keeps the folder, and the record of it.
       yield* fileSystem.writeFileString(path.join(root, "notes.md"), "mine\n");
       const first = yield* taskFolders.remove({
         root,
@@ -249,6 +265,65 @@ it.live("keeps a Git project and its sibling repository side by side", () =>
       assert.deepEqual(second.kept, []);
       assert.isFalse(yield* fileSystem.exists(root));
       assert.isNull(yield* taskFolders.find(root));
+    }),
+  ),
+);
+
+it.live("refuses a forced retry after another thread takes the worktree", () =>
+  withState((state) =>
+    Effect.gen(function* () {
+      const { fileSystem, path, tmp, run, repository } = yield* fixture;
+      const cwd = yield* repository("shop");
+      state.workspaceRoot = cwd;
+      const worktreePath = path.join(tmp, "feature");
+      yield* run(cwd, "worktree", "add", "-q", "-b", "feature", worktreePath);
+      const taskFolders = yield* TaskFolders.TaskFolders;
+      const git = yield* GitVcsDriver.GitVcsDriver;
+      const remove = (force: boolean) => {
+        const input = { cwd, path: path.relative(cwd, worktreePath), force };
+        return taskFolders
+          .removeIfTaskFolder({ ...input, projectCommands: "permitted" })
+          .pipe(Effect.flatMap((removed) => (removed ? Effect.void : git.removeWorktree(input))));
+      };
+      const file = path.join(worktreePath, "README.md");
+      yield* fileSystem.writeFileString(file, "uncommitted");
+      yield* remove(false).pipe(Effect.flip);
+
+      state.thread = { worktreePath, branch: "feature" };
+      yield* fileSystem.writeFileString(file, "new thread's work");
+      const retry = yield* remove(true).pipe(Effect.exit);
+      assert.equal(yield* fileSystem.readFileString(file), "new thread's work");
+      assert.include((yield* Effect.flip(retry)).message, "still used by a thread");
+    }),
+  ),
+);
+
+it.live("keeps a nested checkout until the thread using its task folder is deleted", () =>
+  withState((state) =>
+    Effect.gen(function* () {
+      const { fileSystem, path, tmp, repository } = yield* fixture;
+      const api = yield* repository("shop/api");
+      state.workspaceRoot = path.join(tmp, "shop");
+      state.trackedFolders = tracked(api);
+      const { taskFolder } = yield* create("feature");
+      const nested = taskFolder.repositories[0]!.worktreePath;
+      const taskFolders = yield* TaskFolders.TaskFolders;
+      const git = yield* GitVcsDriver.GitVcsDriver;
+      const input = { cwd: api, path: nested, force: true };
+      const remove = taskFolders
+        .removeIfTaskFolder({ ...input, projectCommands: "permitted" })
+        .pipe(Effect.flatMap((removed) => (removed ? Effect.void : git.removeWorktree(input))));
+      state.archivedWorktreePath = taskFolder.root;
+      const file = path.join(nested, "draft.txt");
+      yield* fileSystem.writeFileString(file, "unsaved work");
+      const removal = yield* Effect.exit(remove);
+      assert.isTrue(yield* fileSystem.exists(file));
+      assert.include((yield* Effect.flip(removal)).message, "still used by a thread");
+
+      delete state.archivedWorktreePath;
+      yield* remove;
+      assert.isFalse(yield* fileSystem.exists(nested));
+      assert.isTrue(yield* fileSystem.exists(taskFolder.root));
     }),
   ),
 );
@@ -566,6 +641,7 @@ it.live("leaves a project's layout commands out for a request that may not run t
       assert.equal(yield* worktreeCount(api), 2);
       assert.isTrue(
         yield* taskFolders.removeIfTaskFolder({
+          cwd: shop,
           path: taskFolder.root,
           force: true,
           projectCommands: "request-not-permitted",
@@ -925,6 +1001,7 @@ it.live("selects every tracked repository up to eight and none beyond", () =>
 
       state.trackedFolders = tracked(...folders, plain);
       assert.lengthOf((yield* taskFolders.plan({ projectId }))!.repositories, 0);
+      assert.lengthOf((yield* taskFolders.plan({ projectId, uncapped: true }))!.repositories, 9);
       const chosen = yield* taskFolders.plan({
         projectId,
         repositories: [{ path: folders[8]! }, { path: `${folders[8]!}${path.sep}` }],
@@ -1191,6 +1268,7 @@ it.live("removes and restores a thread folder without layout commands nobody app
       // The folder goes, its checkouts with it, and the project's teardown stays unrun.
       assert.isTrue(
         yield* taskFolders.removeIfTaskFolder({
+          cwd: project,
           path: gone!.worktree.path,
           force: true,
           projectCommands: "permitted",
@@ -1267,6 +1345,38 @@ const afterWaitingItsTurn = <A, E, R, E1, E2, R2>(
     assert.isNotNull(yield* Fiber.join(holding));
     return yield* Fiber.await(waiting);
   });
+
+it.live("keeps a task folder when a thread attaches while manual teardown waits", () =>
+  withState((state) =>
+    Effect.gen(function* () {
+      const { fileSystem, project, ran, writeLayout, createFor } = yield* layoutProject;
+      yield* writeLayout("create", "remove");
+      state.workspaceRoot = project;
+      yield* approveLayoutCommands;
+      const worktreePath = (yield* createFor("pending"))!.worktree.path;
+      const taskFolders = yield* TaskFolders.TaskFolders;
+      const checked = yield* Deferred.make<void>();
+      state.onWorktreePathsRead = Deferred.succeed(checked, undefined).pipe(Effect.asVoid);
+      const removal = yield* afterWaitingItsTurn(
+        state,
+        createFor("holding"),
+        taskFolders.removeIfTaskFolder({
+          cwd: project,
+          path: worktreePath,
+          force: true,
+          projectCommands: "permitted",
+        }),
+        Effect.gen(function* () {
+          yield* Deferred.await(checked);
+          state.thread = { worktreePath, branch: "pending" };
+        }),
+      );
+      assert.isFalse(yield* ran("remove"));
+      assert.isTrue(yield* fileSystem.exists(worktreePath));
+      assert.include((yield* Effect.flip(removal)).message, "still used by a thread");
+    }),
+  ),
+);
 
 it.live(
   "leaves a layout command unrun when its approval is withdrawn while it waits its turn",

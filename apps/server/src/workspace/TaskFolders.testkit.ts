@@ -4,6 +4,7 @@ import {
   ProjectId,
   type ProjectTrackedFolder,
   type TaskFolderError,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
@@ -30,6 +31,9 @@ export interface TaskFoldersTestState {
   workspaceRoot: string;
   trackedFolders: ReadonlyArray<ProjectTrackedFolder>;
   thread: { worktreePath: string | null; branch: string | null } | null;
+  archivedWorktreePath?: string;
+  /** Runs once the thread worktree query has returned its snapshot. */
+  onWorktreePathsRead?: Effect.Effect<void>;
   /** Runs after each read of an approval, in the fiber that asked. */
   onApprovalRead?: Effect.Effect<void>;
   /** Runs after each listing of a repository's branches, in the fiber that asked. */
@@ -135,6 +139,15 @@ export const layerTaskFoldersWithGit = (
             ),
         }),
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
+          getThreadWorktreePaths: (options) =>
+            Effect.sync(() => {
+              const worktreePath =
+                state.thread?.worktreePath ??
+                (options?.includeArchived ? state.archivedWorktreePath : undefined);
+              return worktreePath === undefined
+                ? []
+                : [{ threadId: ThreadId.make("thread:task-folders"), worktreePath }];
+            }).pipe(Effect.tap(() => state.onWorktreePathsRead ?? Effect.void)),
           getThreadShell: () =>
             Effect.succeed(
               state.thread === null

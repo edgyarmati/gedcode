@@ -112,7 +112,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
 
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
-import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import { isSameOrInsideProjectPath, normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS } from "@t3tools/shared/turnFoldReplies";
 import { threadHtmlRenderAttachmentIds } from "../attachmentStore.ts";
 import { DELEGATED_TASK_MESSAGE_CONDITION } from "./delegatedTaskMessage.ts";
@@ -605,6 +605,8 @@ export interface ShellSnapshotOptions {
    */
   readonly familyOf?: ThreadId;
   readonly worktreePath?: string;
+  /** Also the threads in folders inside `worktreePath`. */
+  readonly insideWorktreePath?: boolean;
   readonly threadIds?: ReadonlyArray<ThreadId>;
 }
 
@@ -1627,6 +1629,10 @@ const PullRequestThread = OrchestrationV2AppThreadJsonSchema.mapFields(
 );
 const decodePullRequestThread = Schema.decodeUnknownEffect(
   Schema.fromJsonString(PullRequestThread),
+);
+
+const decodeSubagentThreadIds = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Array(ThreadId)),
 );
 
 const forkRunIdsJson = Schema.fromJsonString(Schema.Array(RunId));
@@ -10477,6 +10483,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         unsettledOnly = false,
         familyOf,
         worktreePath,
+        insideWorktreePath = false,
         threadIds,
         listedOnly = false,
         includeDeleted = false,
@@ -10652,7 +10659,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   AND plan.kind = 'proposed_plan'
                   AND plan.status = 'active'
               ) AS has_actionable_proposed_plan
-            FROM orchestration_v2_projection_threads t
+            FROM orchestration_v2_projection_threads t${
+              // Without statistics SQLite prefers scanning another index to this range.
+              worktreePath !== undefined && insideWorktreePath
+                ? sql` INDEXED BY orchestration_v2_projection_threads_worktree_path_key_idx`
+                : sql``
+            }
             LEFT JOIN orchestration_v2_projection_runs active ON active.run_id = (
               SELECT r.run_id
               FROM orchestration_v2_projection_runs r
@@ -10711,7 +10723,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 : // Matches orchestration_v2_projection_threads_worktree_path_key_idx, so this never
                   // scans. SQLite lower() folds only ASCII: Windows paths differing only in the case
                   // of another letter are not found. readShellSnapshotRows keeps the exact comparison.
-                  sql` AND CASE WHEN json_valid(t.payload_json)
+                  insideWorktreePath
+                  ? // '0' follows '/', so the range holds the path and every key under it.
+                    sql` AND CASE WHEN json_valid(t.payload_json)
+                    THEN lower(rtrim(replace(trim(json_extract(t.payload_json, '$.worktreePath')), '\\', '/'), '/'))
+                  END BETWEEN lower(rtrim(replace(trim(${worktreePath}), '\\', '/'), '/'))
+                    AND lower(rtrim(replace(trim(${worktreePath}), '\\', '/'), '/')) || '0'`
+                  : sql` AND CASE WHEN json_valid(t.payload_json)
                     THEN lower(rtrim(replace(trim(json_extract(t.payload_json, '$.worktreePath')), '\\', '/'), '/'))
                   END = lower(rtrim(replace(trim(${worktreePath}), '\\', '/'), '/'))`
             }${threadIds === undefined ? sql`` : sql` AND t.thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))`}
@@ -11478,15 +11496,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     const readShellSnapshotRows = Effect.fn("ProjectionStore.readShellSnapshotRows")(function* (
       options: ShellSnapshotOptions | undefined,
     ) {
+      const worktreePath = options?.worktreePath;
       const worktreeKey =
-        options?.worktreePath === undefined
-          ? undefined
-          : normalizeProjectPathForComparison(options.worktreePath);
+        worktreePath === undefined ? undefined : normalizeProjectPathForComparison(worktreePath);
       const targetThreadRows = (yield* selectShellThreadRows(undefined, options)).filter(
         (row) =>
-          worktreeKey === undefined ||
+          worktreePath === undefined ||
           (row.worktree_path !== null &&
-            normalizeProjectPathForComparison(row.worktree_path) === worktreeKey),
+            (options?.insideWorktreePath === true
+              ? isSameOrInsideProjectPath(worktreePath, row.worktree_path)
+              : normalizeProjectPathForComparison(row.worktree_path) === worktreeKey)),
       );
       const targetThreadIds = new Set(targetThreadRows.map((row) => ThreadId.make(row.thread_id)));
       const rowsByThreadId = new Map(
@@ -11856,16 +11875,19 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
 
     const listActiveSubagentThreadIds = Effect.fn("ProjectionStore.listActiveSubagentThreadIds")(
       function* () {
-        const rows = yield* sql<{ readonly thread_id: string }>`
-        SELECT thread_id
-        FROM orchestration_v2_projection_threads t
-        WHERE deleted_at IS NULL
-          AND archived_at IS NULL
-          AND ${indexedField("$.lineage.relationshipToParent")} = 'subagent'
-        -- This order lets SQLite read the relationship from the active shell index without parsing each payload.
-        ORDER BY updated_at
-      `;
-        return rows.map((row) => ThreadId.make(row.thread_id));
+        // A shell resume can have thousands of children. Send one string from the SQLite
+        // worker and keep the inner scan ordered by the active shell index.
+        const [row] = yield* sql<{ readonly ids: string }>`
+          SELECT json_group_array(thread_id) AS ids FROM (
+            SELECT thread_id
+            FROM orchestration_v2_projection_threads t
+            WHERE deleted_at IS NULL
+              AND archived_at IS NULL
+              AND ${indexedField("$.lineage.relationshipToParent")} = 'subagent'
+            ORDER BY updated_at
+          )
+        `;
+        return yield* decodeSubagentThreadIds(row?.ids ?? "[]");
       },
       Effect.mapError(shellSnapshotReadError),
     );

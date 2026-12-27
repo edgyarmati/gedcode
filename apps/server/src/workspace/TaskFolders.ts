@@ -20,6 +20,7 @@ import {
   type WorktreeLayoutCommandKind,
   T3_PROJECT_FILE_NAME,
 } from "@t3tools/contracts";
+import { isNetworkPath, isSameOrInsideProjectPath } from "@t3tools/shared/path";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { flattenTemporaryWorktreeBranchName, isTemporaryWorktreeBranch } from "@t3tools/shared/git";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -137,11 +138,13 @@ export class TaskFolders extends Context.Service<
     /**
      * Null when the project tracks no Git folder: its worktree is then a single checkout, made as
      * it always was. Omitted `repositories` selects every tracked Git folder up to
-     * `TASK_FOLDER_DEFAULT_REPOSITORIES_MAX`, and none beyond that.
+     * `TASK_FOLDER_DEFAULT_REPOSITORIES_MAX`, and none beyond that unless `uncapped`.
      */
     readonly plan: (input: {
       readonly projectId: ProjectId;
       readonly repositories?: ReadonlyArray<{ readonly path: string }> | undefined;
+      /** For a launch nobody chooses repositories for: the default takes them all, however many. */
+      readonly uncapped?: boolean | undefined;
     }) => Effect.Effect<TaskFolderPlan | null, TaskFolderError>;
     /**
      * Creates the folder and every worktree on one branch name, which is `branch` unless a
@@ -230,10 +233,11 @@ export class TaskFolders extends Context.Service<
       }>;
     }) => Effect.Effect<TaskFolderRemoval, TaskFolderError>;
     /**
-     * Removes the task folder `path` is the root or the project folder of, for good. False when
-     * it is neither, and a failure naming what could not be removed.
+     * Refuses removal while a thread uses the worktree or its task folder. Removes the whole
+     * folder for its root or project checkout, or returns false for Git to remove one checkout.
      */
     readonly removeIfTaskFolder: (input: {
+      readonly cwd: string;
       readonly path: string;
       readonly force: boolean;
       readonly projectCommands: ProjectCommandsNow;
@@ -703,7 +707,10 @@ const make = Effect.gen(function* () {
     if (input.repositories === undefined) {
       // Counted after the unborn ones go, as the clients' checklist counts them.
       const eligible = yield* withCommits(reachable);
-      repositories = eligible.length <= TASK_FOLDER_DEFAULT_REPOSITORIES_MAX ? eligible : [];
+      repositories =
+        input.uncapped === true || eligible.length <= TASK_FOLDER_DEFAULT_REPOSITORIES_MAX
+          ? eligible
+          : [];
       // Nobody can add a folder inside the project (ProjectService refuses one), so every
       // repository the scan reports there is one nobody chose.
       optionalRepositories = reachable
@@ -976,7 +983,9 @@ const make = Effect.gen(function* () {
 
   const removeLocked = Effect.fn("TaskFolders.remove")(function* (
     taskFolder: TaskFolder,
-    input: Omit<Parameters<TaskFolders["Service"]["remove"]>[0], "root">,
+    input: Omit<Parameters<TaskFolders["Service"]["remove"]>[0], "root"> & {
+      readonly checkUnused?: Effect.Effect<void, TaskFolderError>;
+    },
     /** Repositories whose `deleteBranch` is not this folder's to delete. */
     keepBranchIn: ReadonlySet<string> = new Set(),
     /** False when the folder's layout command never started: nothing to tear down. */
@@ -1006,6 +1015,7 @@ const make = Effect.gen(function* () {
           : []),
       ];
       const allGo = Effect.gen(function* () {
+        if (input.checkUnused) yield* input.checkUnused;
         for (const checkout of checkouts) {
           if (!(yield* exists(checkout.worktreePath))) continue;
           if ((yield* inspect(checkout, "teardown")).keep !== null) return false;
@@ -1026,6 +1036,8 @@ const make = Effect.gen(function* () {
         ).pipe(Effect.ignoreCause({ log: true }));
       }
     }
+    // Teardown can take minutes. A thread may have joined before Git gets its turn.
+    if (input.checkUnused) yield* input.checkUnused;
     const removeOne = Effect.fnUntraced(function* (checkout: TaskFolderCheckout) {
       if (!(yield* exists(checkout.worktreePath))) {
         // Before layout, a missing checkout is one Git never made. A prune then could delete a
@@ -1720,11 +1732,36 @@ const make = Effect.gen(function* () {
   const removeIfTaskFolder: TaskFolders["Service"]["removeIfTaskFolder"] = Effect.fn(
     "TaskFolders.removeIfTaskFolder",
   )(function* (input) {
-    const taskFolder = yield* store.findContaining(input.path);
-    const target = path.resolve(input.path);
-    if (taskFolder === null || (target !== taskFolder.root && target !== taskFolder.projectPath))
+    const target = path.resolve(input.cwd, input.path);
+    const taskFolder = yield* store.findContaining(target);
+    // A client can attach a thread after the orphan check or before a forced retry.
+    const checkUnused = Effect.gen(function* () {
+      const bindings = yield* projections
+        .getThreadWorktreePaths({ includeArchived: true })
+        .pipe(Effect.mapError(fail("read", "Could not list the threads' worktrees")));
+      // A thread in a task folder can use any checkout underneath it.
+      const root = taskFolder?.root ?? target;
+      // Resolving a network path from Windows signs in to its host.
+      const resolve = (value: string) =>
+        isNetworkPath(value) ? Effect.succeed(value) : comparable(value);
+      const resolvedRoot = yield* resolve(root);
+      for (const worktreePath of new Set(bindings.map((binding) => binding.worktreePath))) {
+        if (
+          isSameOrInsideProjectPath(root, worktreePath) ||
+          isSameOrInsideProjectPath(resolvedRoot, yield* resolve(worktreePath))
+        )
+          return yield* new TaskFolderError({
+            operation: "remove",
+            detail: "The worktree is still used by a thread.",
+          });
+      }
+    });
+    if (taskFolder === null || (target !== taskFolder.root && target !== taskFolder.projectPath)) {
+      yield* checkUnused;
       return false;
+    }
     const { kept } = yield* removeLocked(taskFolder, {
+      checkUnused,
       force: input.force,
       forget: true,
       projectCommands: input.projectCommands,

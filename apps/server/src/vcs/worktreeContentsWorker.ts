@@ -3,10 +3,9 @@ import type * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 /**
- * Removes a worktree's folder, or leaves it as it was. Deleting in place cannot be undone when
- * it stops partway, so every file is first moved into a folder beside the worktree and each
- * emptied directory removed. A file that cannot move, or a directory a running process keeps
- * writing into, stops that, and everything moves back. Only a folder that is gone is deleted.
+ * Removes a worktree's folder, or puts it back. Deleting in place cannot be undone partway, so
+ * everything first moves into a folder beside it. If a file cannot move or a process keeps writing,
+ * it all moves back, except over anything new: that stays, and the older copy is left aside.
  */
 export function removeWorktreeContents(worktreePath: string) {
   // Electron's `node:fs` never unlinks `.asar` files; `original-fs` is its unpatched fs.
@@ -14,10 +13,18 @@ export function removeWorktreeContents(worktreePath: string) {
     (process.getBuiltinModule("original-fs") as typeof NodeFS | undefined) ??
     process.getBuiltinModule("node:fs");
   // Links move as links, so nothing outside the tree is followed. `from` goes only once empty.
+  let movingBack = false;
+  let leftAside = 0;
   const moveTree = (from: string, to: string) => {
+    // A link in place of a directory, even the root, can lead outside the worktree.
+    if (movingBack && fs.lstatSync(to, { throwIfNoEntry: false })?.isDirectory() === false) {
+      leftAside++;
+      return;
+    }
     const { mode } = fs.statSync(from);
     // Moving back, a directory that was never removed is already there and keeps its mode.
     const created = fs.mkdirSync(to, { recursive: true }) !== undefined;
+    const leftAsideBefore = leftAside;
     const entries = fs.readdirSync(from, { withFileTypes: true });
     // `.git` moves last, so a worktree whose move was killed is still one.
     entries.sort((a, b) => Number(a.name === ".git") - Number(b.name === ".git"));
@@ -25,22 +32,30 @@ export function removeWorktreeContents(worktreePath: string) {
       const source = NodePath.join(from, entry.name);
       const target = NodePath.join(to, entry.name);
       if (entry.isDirectory()) moveTree(source, target);
+      else if (movingBack && fs.lstatSync(target, { throwIfNoEntry: false })) leftAside++;
       else fs.renameSync(source, target);
     }
     if (created) fs.chmodSync(to, mode);
-    fs.rmdirSync(from);
+    if (leftAside === leftAsideBefore) fs.rmdirSync(from);
   };
   // Beside the worktree, so the moves stay on its filesystem.
   const aside = fs.mkdtempSync(`${worktreePath}.removing-`);
   try {
     moveTree(worktreePath, aside);
   } catch (cause) {
+    movingBack = true;
     try {
       moveTree(aside, worktreePath);
     } catch (restoreCause) {
       throw new Error(`could not put back the files moved to '${aside}'`, {
         cause: new AggregateError([cause, restoreCause]),
       });
+    }
+    if (leftAside > 0) {
+      throw new Error(
+        `kept what was written to '${worktreePath}' during the removal; the older copies are in '${aside}'`,
+        { cause },
+      );
     }
     throw cause;
   }
