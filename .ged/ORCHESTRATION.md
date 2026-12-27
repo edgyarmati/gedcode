@@ -5,7 +5,7 @@
 
 - Status: implemented
 - Date: 2026-10-11
-- Base: T3 Code `main` @ `c3f945a901735bfe5ac7060e6675bab1b9cc4126` (2026-12-09 nightly)
+- Base: T3 Code `main` @ `8f88ab7b7c497713360bb7b6cd888e9d49809b8a` (2026-12-27 nightly)
 
 ## 1. What changed
 

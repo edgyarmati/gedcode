@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Synchronous synthetic SQLite fixture setup before Effect runs.
+// oxlint-disable effecttsgo/node-builtin-import -- Synchronous synthetic SQLite fixture setup before Effect runs.
 import * as NodeFS from "node:fs";
 import * as NodeSqlite from "node:sqlite";
 

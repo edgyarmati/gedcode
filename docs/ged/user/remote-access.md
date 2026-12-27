@@ -14,6 +14,13 @@ reach the host. Make [GedCode updates](./install.md#updating) on the host.
 A dedicated GedCode mobile app is planned. Compatibility with the T3 Code app may change as either
 project releases updates.
 
+## Link a machine for agent access
+
+For a linked machine on a private LAN, you can explicitly use an HTTP address. Anyone who can
+observe that traffic can read the credentials. Use HTTPS or Tailscale HTTPS on shared networks.
+Selecting a machine lets you renew its link at a new address. If the original address is offline,
+revoke the old session on the remote machine.
+
 ## Pair over a LAN or private network
 
 On a desktop host, open **Settings → Connections**, enable **Network access**, then create a pairing
@@ -72,6 +79,19 @@ on the host, then pair over [Tailscale HTTPS](#tailscale-https) or [a private ne
 The desktop-managed SSH setup is unavailable in GedCode.
 
 ## Update a Linux server
+
+### Update refused old service launcher
+
+Remote upgrades to 0.9 require a running GedCode launcher at version 0.8.2 or newer.
+If your launcher predates 0.8.2, update it on the host. Stop the service and other processes
+using its database, back up the data directory, then [verify the Linux archive](./install.md#install-a-linux-server)
+and run `./gedcode service install` from the extracted directory with the original user and
+data directory. Older launchers can restore a failed update while the database is in use.
+
+If you already updated remotely to 0.8.2, run `gedcode service restart` on the host to start
+the new launcher. Updating the running server alone can leave the old launcher in charge.
+
+### Routine updates
 
 For a host running the GedCode background service, select **Update** for that machine when offered in
 **Settings → Connections** or run `gedcode update` on the host. Pass the original `--base-dir` if

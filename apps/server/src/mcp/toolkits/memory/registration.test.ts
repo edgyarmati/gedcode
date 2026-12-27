@@ -1,13 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-  type Project as ProjectRecord,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   resolveT3McpToolDefinition,
   resolveT3McpToolPresentation,
@@ -17,14 +11,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import { McpSchema, McpServer, Tool } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
+import * as Tool from "effect/ai/Tool";
 
-import * as ServerConfig from "../../../config.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
-import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
-import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
-import * as Project from "../../../project/ProjectService.ts";
+import { layerMemoryTest } from "./memory.testkit.ts";
 import { MemoryToolkit } from "./tools.ts";
 
 /**
@@ -34,7 +27,6 @@ import { MemoryToolkit } from "./tools.ts";
  */
 
 const threadId = ThreadId.make("registration-thread");
-const projectId = ProjectId.make("registration-project");
 const providerInstanceId = ProviderInstanceId.make("codex");
 
 const scope: McpInvocationContext.McpInvocationScope = {
@@ -76,35 +68,9 @@ const withMemory = <A, E, R>(
   }).pipe(Effect.scoped);
 
 const serverLayer = (root: string) => {
-  const caller = {
-    id: threadId,
-    projectId,
-    providerInstanceId,
-    activeRunId: "registration-run",
-    archivedAt: null,
-    deletedAt: null,
-    worktreePath: root,
-  } as OrchestrationV2ThreadShell;
   return McpHttpServer.memoryToolkitRegistration.pipe(
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-    Layer.provide(
-      Layer.mock(OrchestratorMcpService.OrchestratorMcpService)({
-        capabilities: () => Effect.succeed({ providers: [] } as never),
-      }),
-    ),
-    Layer.provide(
-      Layer.mock(ThreadManagement.ThreadManagementService)({
-        getThreadShell: () => Effect.succeed(caller),
-        getProjectThreadRecords: () => Effect.succeed({ thread: caller, runs: [] } as never),
-      }),
-    ),
-    Layer.provide(
-      Layer.mock(Project.ProjectService)({
-        getById: () => Effect.succeedSome({ id: projectId, workspaceRoot: root } as ProjectRecord),
-      }),
-    ),
-    Layer.provide(ServerConfig.layerTest(root, { prefix: "ged-registration" })),
-    Layer.provide(NodeServices.layer),
+    Layer.provide(layerMemoryTest(root, threadId)),
   );
 };
 

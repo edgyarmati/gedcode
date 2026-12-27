@@ -1,11 +1,18 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { ProcessSignalActions } from "./ProcessSignalActions";
 import { resolveUsageAccess } from "@t3tools/client-runtime/state/usage-access";
 import { environmentSession } from "../../state/session";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthEnvironmentMaintainScope,
+} from "@t3tools/contracts/auth";
+import type {
+  ServerProcessDiagnosticsEntry,
+  ServerProcessResourceHistorySummary,
+  ServerProcessSignal,
+} from "@t3tools/contracts/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
-import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   AlertTriangleIcon,
@@ -21,12 +28,8 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import type { MessageResolver } from "../../i18n/messages";
-import type {
-  ServerProcessDiagnosticsEntry,
-  ServerProcessResourceHistorySummary,
-  ServerProcessSignal,
-} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
@@ -54,16 +57,10 @@ import {
   formatCpuTime,
   formatHistoryWindowLabel,
 } from "./ResourceTelemetryDiagnostics.logic";
-import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import { SettingsLoadingNotice, SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-
-const NUMBER_FORMAT = new Intl.NumberFormat();
-
-function formatCount(value: number): string {
-  return NUMBER_FORMAT.format(value);
-}
 
 function RelativeTimeNoWrap(props: { value: DateTime.Utc }) {
   const relative = useRelativeTimeState(DateTime.formatIso(props.value));
@@ -80,7 +77,7 @@ function isStaleProcessSignalMessage(message: string | undefined): boolean {
   return message?.includes("not a live descendant") ?? false;
 }
 
-export function StatBlock({
+function StatBlock({
   label,
   value,
   tooltip,
@@ -261,7 +258,7 @@ function ProcessNameCell({
   onToggle: (pid: number) => void;
 }) {
   const gt = useGT();
-  const name = formatProcessName(process.command);
+  const name = formatProcessName(process);
   const hasChildren = process.childPids.length > 0;
 
   return (
@@ -287,7 +284,11 @@ function ProcessNameCell({
       )}
       <span className="size-1.5 shrink-0 rounded-full bg-success/80" />
       <SharedTooltipTrigger
-        render={<span className="min-w-0 truncate font-medium text-foreground">{name}</span>}
+        render={
+          <span dir="ltr" className="min-w-0 truncate font-medium text-foreground">
+            {name}
+          </span>
+        }
         label={process.command}
         variant="code"
       />
@@ -416,7 +417,11 @@ function ProcessDiagnosticsTable({
                 </td>
                 <td className="px-3 py-2 align-middle text-muted-foreground">
                   <SharedTooltipTrigger
-                    render={<span className="block truncate">{process.command}</span>}
+                    render={
+                      <span dir="ltr" className="block truncate">
+                        {process.command}
+                      </span>
+                    }
                     label={process.command}
                     variant="code"
                   />
@@ -457,7 +462,7 @@ function ResourceHistoryProcessNameCell({
   visualDepth: number;
 }) {
   const gt = useGT();
-  const name = formatShortProcessName(process.command);
+  const name = formatShortProcessName(process);
 
   return (
     <div
@@ -475,7 +480,11 @@ function ResourceHistoryProcessNameCell({
         )}
       />
       <SharedTooltipTrigger
-        render={<span className="min-w-0 truncate font-medium text-foreground">{name}</span>}
+        render={
+          <span dir="ltr" className="min-w-0 truncate font-medium text-foreground">
+            {name}
+          </span>
+        }
         label={process.command}
         variant="code"
       />
@@ -657,7 +666,11 @@ function ProcessResourceHistoryTable({
                 </td>
                 <td className="px-3 py-2 align-middle text-muted-foreground">
                   <SharedTooltipTrigger
-                    render={<span className="block truncate">{process.command}</span>}
+                    render={
+                      <span dir="ltr" className="block truncate">
+                        {process.command}
+                      </span>
+                    }
                     label={process.command}
                     variant="code"
                   />
@@ -747,7 +760,8 @@ export function DiagnosticsSettingsPanel() {
 function DiagnosticsSettingsBody() {
   const gt = useGT();
   const m = useMessages();
-  const { environment } = useSettingsScope();
+  const countFormat = new Intl.NumberFormat(useFormattingLocale());
+  const { environment, configPending } = useSettingsScope();
   const environmentId = environment?.environmentId ?? null;
   const canMaintainEnvironment = useEnvironmentScope(environmentId, AuthEnvironmentMaintainScope);
   const observability = environment?.serverConfig?.observability;
@@ -833,7 +847,7 @@ function DiagnosticsSettingsBody() {
         const error = squashAtomCommandFailure(result);
         setOpenLogsDirectoryError(
           error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+            ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`Unable to open logs folder.`,
         );
       }
@@ -873,7 +887,7 @@ function DiagnosticsSettingsBody() {
           title: gt`Could not confirm signal`,
           description:
             error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+              ? (thrownErrorMessage(error, m) ?? error.message)
               : gt`Failed to send ${{ signal }}.`,
         });
         return;
@@ -903,7 +917,7 @@ function DiagnosticsSettingsBody() {
           title: gt`Could not send ${{ signal }}`,
           description:
             error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+              ? (thrownErrorMessage(error, m) ?? error.message)
               : gt`Failed to send ${{ signal }}.`,
         });
       }
@@ -937,6 +951,14 @@ function DiagnosticsSettingsBody() {
   const traceDiagnosticsPartialFailure = data
     ? Option.getOrElse(data.partialFailure, () => false)
     : false;
+
+  if (environmentId === null && configPending) {
+    return (
+      <SettingsPageContainer>
+        <SettingsLoadingNotice />
+      </SettingsPageContainer>
+    );
+  }
 
   if (!canReadDiagnostics) {
     return (
@@ -972,7 +994,7 @@ function DiagnosticsSettingsBody() {
         <StatsGrid>
           <StatBlock
             label={gt`Child Processes`}
-            value={processData ? formatCount(processData.processCount) : "..."}
+            value={processData ? countFormat.format(processData.processCount) : "..."}
           />
           <StatBlock
             label={gt`CPU`}
@@ -1043,7 +1065,7 @@ function DiagnosticsSettingsBody() {
           />
           <StatBlock
             label={gt`Samples`}
-            value={resourceData ? formatCount(resourceData.retainedSampleCount) : "..."}
+            value={resourceData ? countFormat.format(resourceData.retainedSampleCount) : "..."}
             tooltip={gt`In-memory process samples retained by the server. The server samples only while diagnostics is open, and this resets when the server restarts.`}
           />
           <StatBlock
@@ -1058,7 +1080,7 @@ function DiagnosticsSettingsBody() {
           />
           <StatBlock
             label={gt`Processes`}
-            value={resourceData ? formatCount(resourceData.topProcesses.length) : "..."}
+            value={resourceData ? countFormat.format(resourceData.topProcesses.length) : "..."}
           />
         </StatsGrid>
         {processResourceError || resourceError ? (
@@ -1124,15 +1146,18 @@ function DiagnosticsSettingsBody() {
         }
       >
         <StatsGrid>
-          <StatBlock label={gt`Spans`} value={data ? formatCount(data.recordCount) : "..."} />
+          <StatBlock
+            label={gt`Spans`}
+            value={data ? countFormat.format(data.recordCount) : "..."}
+          />
           <StatBlock
             label={gt`Failures`}
-            value={data ? formatCount(data.failureCount) : "..."}
+            value={data ? countFormat.format(data.failureCount) : "..."}
             tone={data && data.failureCount > 0 ? "danger" : "default"}
           />
           <StatBlock
             label={gt`Slow Spans`}
-            value={data ? formatCount(data.slowSpanCount) : "..."}
+            value={data ? countFormat.format(data.slowSpanCount) : "..."}
             tooltip={
               data
                 ? gt`Spans with a duration of ${{ duration: formatDiagnosticsDuration(data.slowSpanThresholdMs) }} or longer.`
@@ -1142,7 +1167,7 @@ function DiagnosticsSettingsBody() {
           />
           <StatBlock
             label={gt`Parse Errors`}
-            value={data ? formatCount(data.parseErrorCount) : "..."}
+            value={data ? countFormat.format(data.parseErrorCount) : "..."}
             tone={data && data.parseErrorCount > 0 ? "warning" : "default"}
           />
         </StatsGrid>
@@ -1218,7 +1243,7 @@ function DiagnosticsSettingsBody() {
                   {failure.name}
                 </td>
                 <td className="px-4 py-3 align-top font-mono tabular-nums">
-                  {formatCount(failure.count)}
+                  {countFormat.format(failure.count)}
                 </td>
                 <td className="max-w-[360px] px-4 py-3 align-top text-muted-foreground">
                   <ExpandableText text={failure.cause} />
@@ -1355,10 +1380,10 @@ function DiagnosticsSettingsBody() {
                   {span.name}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums">
-                  {formatCount(span.count)}
+                  {countFormat.format(span.count)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums">
-                  {formatCount(span.failureCount)}
+                  {countFormat.format(span.failureCount)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums">
                   {formatDiagnosticsDuration(span.averageDurationMs)}

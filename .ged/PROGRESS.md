@@ -737,6 +737,17 @@ omitted thread.
 ## 2026-12-27 — Local 0.8.2 checkpoint
 
 Backported peer replacement and revocation, interrupted worktree recovery, scheduled task
-cancellation, shared checkout protections and Git and history performance fixes from published
+outcome cleanup, shared checkout protections and Git and history performance fixes from published
 nightlies through `v0.1.19-nightly.20261227.6885`. Removed external telemetry and feedback
 submission across the product while retaining local troubleshooting and usage history.
+Renewals refresh backup addresses. Explicitly selecting a machine lets its address change. The Linux service
+waits for other database users before restoring a failed upgrade. Contributor builds no longer
+send timing reports. Artifact downloads and authenticated cache writes remain available.
+
+## 2026-12-27 — GedCode 0.9 nightly integration
+
+Integrated 6,342 upstream commits through `v0.1.19-nightly.20261227.6885`. The December 9
+merge and its published squash had identical trees. Reconnected that history on the integration
+branch before merging the nightly. Added workspaces for GitHub Copilot, Bitbucket Data Center,
+Ghostty and state keys. Neither mobile app enters the workspace. Ged CI now uses the nightly's
+combined check command. Ged review policy and release channels stay in place.

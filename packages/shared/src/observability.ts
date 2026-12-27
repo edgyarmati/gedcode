@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - flushSync must write before the process exits.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- flushSync must write before the process exits.
 import * as NodeFS from "node:fs";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

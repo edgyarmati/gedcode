@@ -52,11 +52,9 @@ export const NativeClients = cacheName.pipe(
   ),
 );
 
-export const Savings = cacheName.pipe(
+// Writer and reader token digests, keyed `<role>/<name>`; administered with scripts/manage.ts.
+export const Credentials = cacheName.pipe(
   Effect.flatMap((name) =>
-    Cloudflare.D1.Database("Savings", {
-      name: `${name}-savings`,
-      migrations: NodeURL.fileURLToPath(new URL("../migrations/savings", import.meta.url)),
-    }).pipe(retain()),
+    Cloudflare.KV.Namespace("Credentials", { title: `${name}-credentials` }).pipe(retain()),
   ),
 );

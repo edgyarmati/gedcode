@@ -1,12 +1,12 @@
 import {
   AuthAccessTokenType,
-  type AuthClientPresentationMetadata,
   AuthEnvironmentBootstrapTokenType,
   AuthTokenExchangeGrantType,
+  type AuthClientPresentationMetadata,
   type AuthEnvironmentScope,
   type AuthWebSocketTicketResult,
   type AuthWebSocketTicketUse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
 import {
   executeEnvironmentHttpRequest,
+  hedgeIdempotentRequest,
   makeEnvironmentHttpApiGroupClient,
   RemoteEnvironmentAuthUndeclaredStatusError,
   type RemoteEnvironmentRequestError,
@@ -153,9 +154,13 @@ export const issueRemoteWebSocketTicket = Effect.fn(
     executeEnvironmentHttpRequest(
       environmentEndpointUrl(input.httpBaseUrl, webSocketTicketPath(use)),
       input.timeoutMs ?? DEFAULT_REMOTE_REQUEST_TIMEOUT_MS,
-      use === undefined
-        ? client.webSocketTicket({ headers })
-        : client.webSocketTicketFor({ headers, params: { use } }),
+      // Bearer tickets are stateless and short-lived, so an unused duplicate is harmless.
+      // DPoP tickets are not hedged: the server rejects a replayed proof.
+      hedgeIdempotentRequest(
+        use === undefined
+          ? client.webSocketTicket({ headers })
+          : client.webSocketTicketFor({ headers, params: { use } }),
+      ),
     ),
   );
 });
@@ -193,7 +198,7 @@ export const issueRemoteDpopWebSocketTicket = Effect.fn(
   );
 });
 
-function rpcSocketUrl(wsBaseUrl: string): URL {
+export function rpcSocketUrl(wsBaseUrl: string): URL {
   const url = new URL(wsBaseUrl);
   if (url.pathname === "" || url.pathname === "/") {
     url.pathname = "/ws";

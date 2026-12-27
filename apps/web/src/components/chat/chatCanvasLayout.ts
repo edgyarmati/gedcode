@@ -4,6 +4,7 @@ import {
   resolvePreviewMiniPlayerFrame,
   type PreviewMiniPlayerFrame,
   type PreviewMiniPlayerObstacles,
+  type PreviewMiniPlayerSourceSize,
 } from "../preview/previewMiniPlayerLayout";
 import type { PreviewMiniPlayerPosition, PreviewMiniPlayerSize } from "~/previewMiniPlayerStore";
 
@@ -11,7 +12,7 @@ export interface ChatCanvasPreview {
   readonly key: string;
   readonly width: number | null;
   readonly position: PreviewMiniPlayerPosition | null;
-  readonly source: PreviewMiniPlayerSize;
+  readonly source: PreviewMiniPlayerSourceSize;
 }
 
 const GAP = 12;
@@ -188,14 +189,16 @@ export function resolveChatCanvasLayout({
     frame.y < detailsCard.bottom,
   );
   // A wider HTML preview stays centered on the chat column while that fits, and
-  // clear of the details card and a mini player the chat column sits beside.
-  const laneEnd = frame ? Math.min(laneRight, frame.x - GAP) : laneRight;
-  const htmlPreviewWidth = overlapsChat ? 0 : Math.min(maxHtmlPreviewWidth, laneEnd - padding);
+  // clear of the details card and a mini player on either side of the chat column.
+  const playerOnLeft = frame !== null && frame.x + frame.width + GAP <= chat.left;
+  const laneStart = frame && playerOnLeft ? frame.x + frame.width + GAP : padding;
+  const laneEnd = frame && !playerOnLeft ? Math.min(laneRight, frame.x - GAP) : laneRight;
+  const htmlPreviewWidth = overlapsChat ? 0 : Math.min(maxHtmlPreviewWidth, laneEnd - laneStart);
   const htmlPreview =
     htmlPreviewWidth > chat.width
       ? {
           left: Math.max(
-            padding,
+            laneStart,
             Math.min(chat.left + (chat.width - htmlPreviewWidth) / 2, laneEnd - htmlPreviewWidth),
           ),
           width: htmlPreviewWidth,

@@ -1,14 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-  type Project as ProjectRecord,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the fixture builds a real checkout synchronously, before any Effect runtime exists to run a Command in.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the fixture builds a real checkout synchronously, before any Effect runtime exists to run a Command in.
 import * as NodeChildProcess from "node:child_process";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -20,16 +14,13 @@ import { LAND_GATE, LEGACY_LAND_GATE, OPT_OUT_LAND_GATE } from "../../../ged/sta
 import * as GedSetup from "../../../ged/GedSetup.ts";
 import * as GedSetupOffers from "../../../ged/GedSetupOffers.ts";
 import * as ProjectMemory from "../../../ged/ProjectMemory.ts";
-import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
-import * as Project from "../../../project/ProjectService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import * as MemoryHandlers from "./handlers.ts";
+import { layerMemoryTest } from "./memory.testkit.ts";
 import { MemoryToolkit } from "./tools.ts";
 
 const threadId = ThreadId.make("lead-thread");
-const projectId = ProjectId.make("project");
 const providerInstanceId = ProviderInstanceId.make("codex");
 
 const git = (cwd: string, ...args: ReadonlyArray<string>) =>
@@ -76,18 +67,6 @@ const dependencies = (
   client?: McpInvocationContext.McpClientCaller,
   offersDir = `${root}.offers`,
 ) => {
-  const caller = {
-    id: threadId,
-    projectId,
-    providerInstanceId,
-    modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
-    runtimeMode: "full-access",
-    interactionMode: "default",
-    activeRunId: "active-run",
-    archivedAt: null,
-    deletedAt: null,
-    worktreePath: root,
-  } as OrchestrationV2ThreadShell;
   return Layer.mergeAll(
     Layer.succeed(McpInvocationContext.McpInvocationContext, {
       environmentId: EnvironmentId.make("environment"),
@@ -97,26 +76,10 @@ const dependencies = (
       issuedAt: 0,
       capabilities: new Set(["orchestration" as const]),
     }),
-    Layer.mock(ThreadManagement.ThreadManagementService)({
-      getThreadShell: () => Effect.succeed(caller),
-      getProjectThreadRecords: () => Effect.succeed({ thread: caller, runs: [] } as never),
-    }),
-    Layer.mock(Project.ProjectService)({
-      getById: () => Effect.succeedSome({ id: projectId, workspaceRoot: root } as ProjectRecord),
-    }),
-    Layer.mock(OrchestratorMcpService.OrchestratorMcpService)({
-      capabilities: () =>
-        Effect.succeed({
-          providers: installed.map((driverKind) => ({ driverKind, canRunChildTask: true })),
-        } as never),
-    }),
     ProjectMemory.layer,
     GedSetup.layer,
     GedSetupOffers.layerAt(offersDir),
-    // NodeServices has to come under the merge, not inside it: ProjectMemory
-    // needs its FileSystem, Path, and process spawner, and Layer.mergeAll
-    // builds its members in parallel without satisfying each other.
-  ).pipe(Layer.provideMerge(NodeServices.layer));
+  ).pipe(Layer.provideMerge(layerMemoryTest(root, threadId, installed)));
 };
 
 /** Drives a tool the way the MCP server does, through the toolkit's own dispatch. */
@@ -129,17 +92,14 @@ const call = <Name extends keyof typeof MemoryToolkit.tools>(
   offersDir?: string,
 ) =>
   Effect.gen(function* () {
-    const layer = dependencies(root, installed, client, offersDir);
     const toolkit = yield* MemoryToolkit.pipe(
-      Effect.provide(
-        McpToolAccess.HandlersLayer.layer(MemoryHandlers.layer).pipe(Layer.provide(layer)),
-      ),
+      Effect.provide(McpToolAccess.HandlersLayer.layer(MemoryHandlers.layer)),
     );
     const parts = yield* toolkit
       .handle(name, params as never)
-      .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(layer));
+      .pipe(Stream.unwrap, Stream.runCollect);
     return parts.at(-1)?.result as unknown;
-  });
+  }).pipe(Effect.provide(dependencies(root, installed, client, offersDir)));
 
 it.effect("serves the memory listing and a document to the calling thread", () =>
   withCheckout((root) =>

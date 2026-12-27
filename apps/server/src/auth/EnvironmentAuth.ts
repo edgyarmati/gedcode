@@ -5,6 +5,8 @@ import {
   AuthOrchestrationOperateScope,
   AuthAdministrativeClientScopes,
   AuthStandardClientScopes,
+  authScopeResponse,
+  mcpClientScopes,
   type AuthAccessTokenResult,
   type AuthBrowserSessionResult,
   type AuthClientMetadata,
@@ -14,19 +16,21 @@ import {
   type AuthEnvironmentScope,
   type AuthPairingLink,
   type AuthPairingCredentialResult,
-  type AuthSessionId,
   type AuthSessionState,
-  authScopeResponse,
   type ServerAuthDescriptor,
   type ServerAuthSessionMethod,
   type AuthWebSocketTicketResult,
   type AuthWebSocketTicketUse,
-  DpopFailureReason,
+} from "@t3tools/contracts/auth";
+import {
+  type AuthSessionId,
   type DpopFailureReason as DpopFailureReasonType,
+  DpopFailureReason,
+} from "@t3tools/contracts/baseSchemas";
+import {
   EnvironmentAuthCredentialFailureReason,
   type EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType,
-  mcpClientScopes,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Context from "effect/Context";
@@ -533,6 +537,10 @@ export class EnvironmentAuth extends Context.Service<
       requestMetadata: AuthClientMetadata,
       input?: {
         readonly proofKeyThumbprint?: string;
+        readonly consumeProof?: Effect.Effect<
+          void,
+          ServerAuthInvalidCredentialError | ServerAuthInternalError
+        >;
       },
     ) => Effect.Effect<
       AuthAccessTokenResult,
@@ -1031,23 +1039,20 @@ export const make = Effect.gen(function* () {
     if (devAuth?.matches(credential)) {
       return yield* sessions.verify(credential).pipe(
         mapSessionVerificationErrors,
-        Effect.flatMap((session) =>
-          DateTime.now.pipe(
-            Effect.map(
-              (now) =>
-                ({
-                  response: {
-                    authenticated: true,
-                    ...authScopeResponse(session.scopes),
-                    sessionMethod: session.method,
-                    expiresAt: DateTime.toUtc(DateTime.add(now, { days: 30 })),
-                  } satisfies AuthBrowserSessionResult,
-                  sessionToken: credential,
-                  cookieName: devAuth.cookieName,
-                  expireNormalCookie: true,
-                }) satisfies BootstrapExchangeResult,
-            ),
-          ),
+        Effect.zipWith(
+          DateTime.now,
+          (session, now) =>
+            ({
+              response: {
+                authenticated: true,
+                ...authScopeResponse(session.scopes),
+                sessionMethod: session.method,
+                expiresAt: DateTime.toUtc(DateTime.add(now, { days: 30 })),
+              } satisfies AuthBrowserSessionResult,
+              sessionToken: credential,
+              cookieName: devAuth.cookieName,
+              expireNormalCookie: true,
+            }) satisfies BootstrapExchangeResult,
         ),
         Effect.withSpan("EnvironmentAuth.createBrowserSession"),
       );
@@ -1220,6 +1225,9 @@ export const make = Effect.gen(function* () {
                 input?.proofKeyThumbprint !== undefined &&
                 grant.method === "one-time-token" &&
                 grant.subject === PAIRING_LINK_SUBJECT;
+              if (renewable && input?.consumeProof !== undefined) {
+                yield* input.consumeProof;
+              }
               const issue = sessions
                 .issue({
                   method: input?.proofKeyThumbprint ? "dpop-access-token" : "bearer-access-token",
@@ -1235,7 +1243,11 @@ export const make = Effect.gen(function* () {
                   replaceActiveForSubjectAndMethod: grant.method === "desktop-bootstrap",
                   client: {
                     ...requestMetadata,
-                    ...(grant.label ? { label: grant.label } : {}),
+                    // A pairing link's label may be a name someone chose. T3 Connect's is fixed.
+                    ...(grant.label &&
+                    !(grant.subject === CLOUD_CONNECT_SUBJECT && requestMetadata.label)
+                      ? { label: grant.label }
+                      : {}),
                   },
                 })
                 .pipe(
@@ -1337,6 +1349,7 @@ export const make = Effect.gen(function* () {
 
   const revokePairingLink: EnvironmentAuth["Service"]["revokePairingLink"] = (id) =>
     bootstrapCredentials.revoke(id).pipe(
+      connectTrustLock.withPermits(1),
       Effect.mapError((cause) => new ServerAuthPairingLinkRevocationError({ cause })),
       Effect.withSpan("EnvironmentAuth.revokePairingLink"),
     );
@@ -1389,6 +1402,7 @@ export const make = Effect.gen(function* () {
     pairingLinkId,
   ) =>
     bootstrapCredentials.approveConnectRequest(pairingLinkId).pipe(
+      connectTrustLock.withPermits(1),
       Effect.mapError((cause) => new ServerAuthConnectDevicesError({ cause })),
       Effect.withSpan("EnvironmentAuth.approveConnectDevice"),
     );

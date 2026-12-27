@@ -23,6 +23,7 @@ export interface GedSetupResult {
 
 export class GedSetupError extends Schema.TaggedError<GedSetupError>()("GedSetupError", {
   message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export class GedSetup extends Context.Service<
@@ -97,7 +98,11 @@ const make = Effect.fn("GedSetup.make")(function* () {
     yield* confine(realRoot, path.dirname(full), label);
     yield* fs
       .makeDirectory(path.dirname(full), { recursive: true })
-      .pipe(Effect.mapError(() => new GedSetupError({ message: `Could not create ${label}.` })));
+      .pipe(
+        Effect.mapError(
+          (cause) => new GedSetupError({ cause, message: `Could not create ${label}.` }),
+        ),
+      );
     yield* confine(realRoot, path.dirname(full), label);
     return yield* fs.writeFileString(full, file.content, { flag: "wx", mode: file.mode }).pipe(
       Effect.as(true),
@@ -115,7 +120,9 @@ const make = Effect.fn("GedSetup.make")(function* () {
     const realRoot = yield* fs
       .realPath(root)
       .pipe(
-        Effect.mapError(() => new GedSetupError({ message: `'${root}' could not be resolved.` })),
+        Effect.mapError(
+          (cause) => new GedSetupError({ cause, message: `'${root}' could not be resolved.` }),
+        ),
       );
     const outcomes = yield* Effect.forEach(STARTER_FILES, (file) =>
       writeIfAbsent(realRoot, file).pipe(Effect.map((written) => ({ path: file.path, written }))),

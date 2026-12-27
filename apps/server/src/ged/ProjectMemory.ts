@@ -19,6 +19,7 @@ import {
   CROSS_VENDOR_LAND_GATE,
   LEGACY_LAND_GATE,
   OPT_OUT_LAND_GATE,
+  PRE_COPILOT_LAND_GATE,
   REVIEW_POLICY_GATE_MARKER,
 } from "./starter/landGate.ts";
 
@@ -65,6 +66,7 @@ const encodeVerdictRecord = Schema.encodeEffect(
 
 export class GedMemoryError extends Schema.TaggedError<GedMemoryError>()("GedMemoryError", {
   message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export class ProjectMemory extends Context.Service<
@@ -216,7 +218,11 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
       return yield* fail(`'${key}' is reached through a symlink; refusing to follow it.`);
     const info = yield* fs
       .stat(full)
-      .pipe(Effect.mapError(() => new GedMemoryError({ message: `No memory document '${key}'.` })));
+      .pipe(
+        Effect.mapError(
+          (cause) => new GedMemoryError({ cause, message: `No memory document '${key}'.` }),
+        ),
+      );
     if (info.type !== "File") return yield* fail(`'${key}' is not a readable document.`);
     if (Number(info.size) > MAX_DOCUMENT_BYTES)
       return yield* fail(
@@ -224,7 +230,11 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
       );
     return yield* fs
       .readFileString(full)
-      .pipe(Effect.mapError(() => new GedMemoryError({ message: `'${key}' could not be read.` })));
+      .pipe(
+        Effect.mapError(
+          (cause) => new GedMemoryError({ cause, message: `'${key}' could not be read.` }),
+        ),
+      );
   });
 
   // Parallel verifiers record into the same file; each read-merge-write must see
@@ -246,12 +256,15 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
           ? ("current" as const)
           : body === LEGACY_LAND_GATE ||
               body === OPT_OUT_LAND_GATE ||
+              body === PRE_COPILOT_LAND_GATE ||
               body === CROSS_VENDOR_LAND_GATE
             ? ("legacy" as const)
             : ("custom" as const);
       return { status, supportsOptOut: body.split(/\r?\n/).includes(REVIEW_POLICY_GATE_MARKER) };
     },
-    Effect.mapError(() => new GedMemoryError({ message: "Could not inspect the review gate." })),
+    Effect.mapError(
+      (cause) => new GedMemoryError({ cause, message: "Could not inspect the review gate." }),
+    ),
   );
 
   const runPolicy = Effect.fn("ProjectMemory.runPolicy")(function* (
@@ -260,7 +273,9 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
   ) {
     const stdin = input
       ? yield* encodePolicyInput(input).pipe(
-          Effect.mapError(() => new GedMemoryError({ message: "Invalid review policy input." })),
+          Effect.mapError(
+            (cause) => new GedMemoryError({ cause, message: "Invalid review policy input." }),
+          ),
         )
       : undefined;
     const output = yield* processes
@@ -275,14 +290,16 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
       })
       .pipe(
         Effect.mapError(
-          () => new GedMemoryError({ message: "Could not run the review policy evaluator." }),
+          (cause) =>
+            new GedMemoryError({ cause, message: "Could not run the review policy evaluator." }),
         ),
       );
     if (output.code !== 0)
       return yield* fail(output.stderr.trim() || "Could not update review policy.");
     return yield* decodePolicyStatus(output.stdout).pipe(
       Effect.mapError(
-        () => new GedMemoryError({ message: "Invalid review policy evaluator response." }),
+        (cause) =>
+          new GedMemoryError({ cause, message: "Invalid review policy evaluator response." }),
       ),
     );
   });
@@ -310,7 +327,8 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
     yield* realMemoryRoot(root);
     const checked = yield* decodePolicyInput(input).pipe(
       Effect.mapError(
-        () => new GedMemoryError({ message: "Explicit scope, mode and reason are required." }),
+        (cause) =>
+          new GedMemoryError({ cause, message: "Explicit scope, mode and reason are required." }),
       ),
     );
     if (checked.mode === "skip" && !(yield* gateStatus(root)).supportsOptOut)
@@ -337,7 +355,7 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
       .writeFileString(file, LAND_GATE)
       .pipe(
         Effect.mapError(
-          () => new GedMemoryError({ message: "Could not upgrade the review gate." }),
+          (cause) => new GedMemoryError({ cause, message: "Could not upgrade the review gate." }),
         ),
       );
     return { status: "current" as const, applied: true };
@@ -357,7 +375,8 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
       .makeDirectory(dir, { recursive: true })
       .pipe(
         Effect.mapError(
-          () => new GedMemoryError({ message: `Could not open ${MEMORY_DIR}/verdicts.` }),
+          (cause) =>
+            new GedMemoryError({ cause, message: `Could not open ${MEMORY_DIR}/verdicts.` }),
         ),
       );
     if ((yield* resolvesToItself(dir)) !== true)
@@ -378,14 +397,16 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
     );
     const body = yield* encodeVerdictRecord(mergeRuling(existing, ruling)).pipe(
       Effect.mapError(
-        () => new GedMemoryError({ message: `Could not encode the verdict for ${slug}.` }),
+        (cause) =>
+          new GedMemoryError({ cause, message: `Could not encode the verdict for ${slug}.` }),
       ),
     );
     yield* fs
       .writeFileString(file, `${body}\n`)
       .pipe(
         Effect.mapError(
-          () => new GedMemoryError({ message: `Could not write the verdict for ${slug}.` }),
+          (cause) =>
+            new GedMemoryError({ cause, message: `Could not write the verdict for ${slug}.` }),
         ),
       );
     return `${MEMORY_DIR}/${VERDICTS_DIR}/${slug}.json`;
@@ -410,7 +431,9 @@ const make = Effect.fn("ged.ProjectMemory.make")(function* () {
         outputMode: "truncate",
       })
       .pipe(
-        Effect.mapError(() => new GedMemoryError({ message: "The land gate could not be run." })),
+        Effect.mapError(
+          (cause) => new GedMemoryError({ cause, message: "The land gate could not be run." }),
+        ),
       );
     const detail = `${output.stdout}${output.stderr}`.trim();
     if (output.code === 0)

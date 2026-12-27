@@ -51,7 +51,7 @@ describe("ElectronSparkleUpdater", () => {
         yield* updater.setChannel("nightly");
         assert.strictEqual(loadBridge.mock.calls.length, 0);
 
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         assert.strictEqual(loadBridge.mock.calls.length, 1);
         assert.deepEqual(feedUrls, [sparkleAppcastUrl("nightly")]);
@@ -59,7 +59,7 @@ describe("ElectronSparkleUpdater", () => {
         assert.deepEqual(calls, ["init", "setAutomaticChecks:false", "checkForUpdates"]);
 
         // A second check reuses the configured bridge.
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
         assert.strictEqual(bridge.init.mock.calls.length, 1);
       }),
     ),
@@ -74,9 +74,9 @@ describe("ElectronSparkleUpdater", () => {
         });
 
         yield* updater.setChannel("latest");
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
         yield* updater.setChannel("nightly");
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         assert.deepEqual(feedUrls, [sparkleAppcastUrl("latest"), sparkleAppcastUrl("nightly")]);
       }),
@@ -86,7 +86,7 @@ describe("ElectronSparkleUpdater", () => {
   it.effect("fails loudly when the Sparkle addon is missing", () =>
     Effect.gen(function* () {
       const updater = ElectronSparkleUpdater.make({ loadBridge: () => Promise.resolve(null) });
-      const error = yield* updater.checkForUpdates.pipe(Effect.flip);
+      const error = yield* updater.checkForUpdates(false).pipe(Effect.flip);
       expect(error).toBeInstanceOf(ElectronUpdater.ElectronUpdaterCheckForUpdatesError);
       expect(String(error.cause)).toContain("missing from this build");
     }),
@@ -97,7 +97,7 @@ describe("ElectronSparkleUpdater", () => {
       const { bridge } = makeSparkleTestBridge();
       bridge.init.mockReturnValue(false);
       const updater = ElectronSparkleUpdater.make({ loadBridge: () => Promise.resolve(bridge) });
-      const error = yield* updater.checkForUpdates.pipe(Effect.flip);
+      const error = yield* updater.checkForUpdates(false).pipe(Effect.flip);
       expect(error).toBeInstanceOf(ElectronUpdater.ElectronUpdaterCheckForUpdatesError);
       expect(String(error.cause)).toContain("refused to start");
     }),
@@ -111,7 +111,7 @@ describe("ElectronSparkleUpdater", () => {
           loadBridge: () => Promise.resolve(bridge),
         });
         const events = yield* subscribe(updater);
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         emit({ type: "checking" });
         emit({ type: "update-not-available" });
@@ -134,7 +134,7 @@ describe("ElectronSparkleUpdater", () => {
           loadBridge: () => Promise.resolve(bridge),
         });
         const events = yield* subscribe(updater);
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         emit({ type: "update-available" });
 
@@ -153,7 +153,7 @@ describe("ElectronSparkleUpdater", () => {
           loadBridge: () => Promise.resolve(bridge),
         });
         const events = yield* subscribe(updater);
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         emit({ type: "update-available", version: "1.2.3" });
         // Sparkle accepts the update on its own and starts downloading.
@@ -189,7 +189,7 @@ describe("ElectronSparkleUpdater", () => {
           loadBridge: () => Promise.resolve(bridge),
         });
         const events = yield* subscribe(updater);
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         emit({ type: "update-available", version: "1.2.3" });
         emit({ type: "update-downloaded", version: "1.2.3" });
@@ -213,7 +213,7 @@ describe("ElectronSparkleUpdater", () => {
           loadBridge: () => Promise.resolve(bridge),
         });
         const events = yield* subscribe(updater);
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         emit({ type: "update-downloaded", version: "1.2.3" });
 
@@ -231,7 +231,7 @@ describe("ElectronSparkleUpdater", () => {
         });
         yield* subscribe(updater);
         yield* updater.setAutoInstallOnAppQuit(true);
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         emit({ type: "update-downloaded", version: "1.2.3" });
 
@@ -257,7 +257,7 @@ describe("ElectronSparkleUpdater", () => {
           loadBridge: () => Promise.resolve(bridge),
         });
         const events = yield* subscribe(updater);
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         emit({ type: "update-available", version: "1.2.3" });
         const download = yield* updater.downloadUpdate.pipe(Effect.flip, Effect.forkScoped);
@@ -279,12 +279,12 @@ describe("ElectronSparkleUpdater", () => {
         const updater = ElectronSparkleUpdater.make({ loadBridge: sparkle.loadBridge });
         const events = yield* subscribe(updater);
 
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
         sparkle.emit({ type: "update-available", version: "1.2.4" });
         sparkle.emit({ type: "update-downloaded", version: "1.2.4" });
         events.length = 0;
 
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
 
         assert.deepEqual(sparkle.calls, ["init", "setAutomaticChecks:false", "checkForUpdates"]);
         assert.deepEqual(
@@ -295,7 +295,7 @@ describe("ElectronSparkleUpdater", () => {
 
         // Once the session ends, checks reach Sparkle again.
         sparkle.emit({ type: "error", message: "boom" });
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
         assert.strictEqual(sparkle.calls.at(-1), "checkForUpdates");
       }),
     ),
@@ -307,7 +307,7 @@ describe("ElectronSparkleUpdater", () => {
         const sparkle = makeSparkleTestBridge();
         const updater = ElectronSparkleUpdater.make({ loadBridge: sparkle.loadBridge });
 
-        yield* updater.checkForUpdates;
+        yield* updater.checkForUpdates(false);
         sparkle.emit({ type: "update-available", version: "1.2.4" });
         const download = yield* updater.downloadUpdate.pipe(Effect.forkChild);
         yield* Effect.yieldNow;
@@ -341,7 +341,7 @@ describe("ElectronSparkleUpdater", () => {
           yield* updater.on("update-not-available", () => {
             seen.push("inside");
           });
-          yield* updater.checkForUpdates;
+          yield* updater.checkForUpdates(false);
           emit({ type: "update-not-available" });
         }),
       );

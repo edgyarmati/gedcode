@@ -10,7 +10,7 @@ Status: **active fork; GedCode 0.8.1 is the latest published release.**
 
 ## Base
 
-This tree integrates T3 Code `main` @ `c3f945a901735bfe5ac7060e6675bab1b9cc4126` (2026-12-09 nightly).
+This tree integrates T3 Code `main` @ `8f88ab7b7c497713360bb7b6cd888e9d49809b8a` (2026-12-27 nightly).
 The additive Ged layer was first rebuilt on `9afde1c6d` after v0.4's integration seams were removed
 upstream. That history explains the legacy-data importer; it is not a reason to restore the old
 orchestrator. See [DECISIONS.md](./DECISIONS.md).
@@ -28,7 +28,7 @@ to see subsequent Ged versions as newer. A generation number that reset to 1.0 w
 orchestrator, the V1 sqlite projections — are a separate scheme, unversioned by us and not ours to
 renumber.
 
-Package manifests stay on upstream's version train (currently `0.1.15`). The release version is a build input
+Package manifests stay on upstream's version train. The release version is a build input
 (`--build-version` / `T3CODE_DESKTOP_VERSION`), so GedCode releases use their own version without editing upstream manifests.
 
 Upstream's V2 orchestrator replaces v0.4's durable `plan → work → verify` state machine. It is
@@ -69,7 +69,7 @@ is needed only for desktop artifact builds and `test:resource-monitor`.
 ### Bootstrap
 
 ```sh
-node --version                                   # must be 26.14.0
+node --version                                   # must be 26.15.1
 curl -fsSL https://vite.plus | bash              # install the global vp binary
 vp i
 vp run --filter @t3tools/desktop ensure:electron

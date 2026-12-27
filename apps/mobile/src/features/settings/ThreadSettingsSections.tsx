@@ -1,20 +1,19 @@
-import { T, useGT } from "gt-react-native";
+import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
-import {
-  AuthSettingsWriteScope,
-  isManagedSettingPath,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+import { Notice } from "../../components/ui/Notice";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+import { type ServerSettingsPatch, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ComponentProps } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
@@ -33,12 +32,17 @@ import {
 } from "./settings-scoped-server";
 
 export function SettingsLabsRouteScreen() {
+  const m = useMessages();
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const boringSidebarEnabled =
     AsyncResult.isSuccess(preferences) && preferences.value.boringSidebarEnabled === true;
+
+  // Preference load errors resolve to empty preferences, so this only waits out the first read.
+  if (!AsyncResult.isSuccess(preferences))
+    return <SettingsScreen title={gt`Labs`}>{null}</SettingsScreen>;
 
   return (
     <SettingsScreen title={gt`Labs`}>
@@ -49,6 +53,16 @@ export function SettingsLabsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        {preferences.value.labsWarningAccepted ? null : (
+          <Notice
+            tone="warning"
+            icon="exclamationmark.triangle"
+            title={gt`These are EXPERIMENTAL features.`}
+            message={gt`Things here can break, change and disappear at any point`}
+            dismissLabel={gt`Dismiss`}
+            onDismiss={() => void savePreferences({ labsWarningAccepted: true })}
+          />
+        )}
         <View className="gap-3">
           <SettingsSection title={gt`Sidebar`}>
             <SettingsSwitchRow
@@ -59,9 +73,28 @@ export function SettingsLabsRouteScreen() {
                 void savePreferences({ boringSidebarEnabled: value });
               }}
             />
+            <SettingsSwitchRow
+              icon="paintbrush"
+              label={gt`Group color background`}
+              value={preferences.value.sidebarThreadGroupTint === true}
+              onValueChange={(value) => void savePreferences({ sidebarThreadGroupTint: value })}
+            />
           </SettingsSection>
           <Text className="px-2 text-sm text-foreground-muted">
             {gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
+          </Text>
+        </View>
+        <View className="gap-3">
+          <SettingsSection title={gt`Chat`}>
+            <SettingsSwitchRow
+              icon="text.bubble"
+              label={gt`Fold background updates`}
+              value={preferences.value.foldBackgroundUpdates === true}
+              onValueChange={(value) => void savePreferences({ foldBackgroundUpdates: value })}
+            />
+          </SettingsSection>
+          <Text className="px-2 text-sm text-foreground-muted">
+            {gt`Fold short subagent and pull request updates once a newer reply replaces them. Expand the work duration to see them again.`}
           </Text>
         </View>
         <MachineBetaSection
@@ -69,21 +102,31 @@ export function SettingsLabsRouteScreen() {
           icon="square.grid.2x2"
           capability="threadGroups"
           setting="threadGroupsEnabled"
-          description={gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.`}
-        />
-        <MachineBetaSection
-          title={gt`Linked environments`}
-          icon="link"
-          capability="peerLinks"
-          setting="linkedEnvironmentsEnabled"
-          description={gt`Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.`}
+          description={
+            Platform.OS === "ios"
+              ? gt`Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.`
+              : gt`Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.`
+          }
         />
         <MachineBetaSection
           title={gt`Fast worktree checkout`}
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
-          description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
+          description={gt`On Windows and Linux, prepares a new thread’s worktree while you type. If you don’t send, it’s deleted after five minutes. On a Mac, clones new worktrees from a cached checkout, which is deleted when you turn this off.`}
+        />
+        <MachineBetaSection
+          title={gt`Delete old tool calls`}
+          icon="trash"
+          capability="deleteOldToolCalls"
+          setting="deleteOldToolCalls"
+          description={gt`Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.`}
+        />
+        <MachineBetaSection
+          title={gt`Background compaction`}
+          icon="arrow.down.right.and.arrow.up.left"
+          setting="backgroundCompactionEnabled"
+          description={m(backgroundCompactionDescription)}
         />
       </ScrollView>
     </SettingsScreen>
@@ -100,6 +143,7 @@ export function AutoSettleSettingsRows(props: {
   readonly write: (patch: ServerSettingsPatch) => void;
   readonly pending: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -149,7 +193,7 @@ export function AutoSettleSettingsRows(props: {
 
   const disabled = !canWriteSettings || props.pending;
   const disabledFor = (...keys: string[]) =>
-    disabled || managedSettingReason(displayTargets, keys) !== undefined;
+    disabled || managedSettingReason(displayTargets, keys, m) !== undefined;
   const afterDays = referenceSettings.sidebarAutoSettleAfterDays;
 
   return (
@@ -280,9 +324,10 @@ export function NewThreadSettingsSection() {
 }
 
 type MachineBetaSetting =
-  | "linkedEnvironmentsEnabled"
   | "fastWorktreeCheckout"
-  | "threadGroupsEnabled";
+  | "deleteOldToolCalls"
+  | "threadGroupsEnabled"
+  | "backgroundCompactionEnabled";
 
 /** One switch per connected machine that offers the beta, since each machine's own setting decides. */
 function MachineBetaSection({
@@ -294,7 +339,7 @@ function MachineBetaSection({
 }: {
   readonly title: string;
   readonly icon: ComponentProps<typeof SettingsSwitchRow>["icon"];
-  readonly capability: "peerLinks" | "fastWorktreeCheckout" | "threadGroups";
+  readonly capability?: "fastWorktreeCheckout" | "deleteOldToolCalls" | "threadGroups";
   readonly setting: MachineBetaSetting;
   readonly description: string;
 }) {
@@ -303,7 +348,9 @@ function MachineBetaSection({
   const supported = environments.filter(
     (environment) =>
       environment.connection.phase === "connected" &&
-      environment.serverConfig?.environment.capabilities[capability] === true,
+      environment.serverConfig != null &&
+      (capability === undefined ||
+        environment.serverConfig.environment.capabilities[capability] === true),
   );
   const writable = useEnvironmentsWithScope(supported, AuthSettingsWriteScope);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {

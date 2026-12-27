@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import type { ManagedPolicyDocument } from "@t3tools/contracts";
+import { DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE } from "@t3tools/contracts/desktopBootstrap";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { CLI_RELEASE_REPOSITORY } from "@t3tools/shared/cliRelease";
 import * as Deferred from "effect/Deferred";
@@ -12,7 +13,9 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { vi } from "vite-plus/test";
 
@@ -27,6 +30,7 @@ import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 import * as ServerSelfUpdate from "./selfUpdate.ts";
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Keep the test signing key out of the production verifier.
 vi.mock(import("../ged/linuxReleaseSignature.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
   GED_LINUX_RELEASE_SIGNING_PUBLIC_KEY: (await import("../ged/linuxReleaseSignature.testkit.ts"))
@@ -37,7 +41,12 @@ interface HarnessOptions {
   readonly mode?: "web" | "desktop";
   readonly managed?: boolean;
   readonly launcherProtocol?: 3 | typeof SERVICE_LAUNCHER_PROTOCOL;
-  readonly preflight?: "ready" | "blocked";
+  /** What the staged release's preflight refuses with; null when it is ready. */
+  readonly blocked?: (command: string) => {
+    readonly version: string;
+    readonly reason: string;
+    readonly untilRestart?: boolean;
+  } | null;
   readonly preflightDuration?: Duration.Input;
   readonly preflightStarted?: Deferred.Deferred<void>;
   readonly beforeDownload?: Effect.Effect<void>;
@@ -131,9 +140,10 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
         // Like a release, report back the launcher protocol the server named.
         const named = input.args[input.args.indexOf("--launcher-protocol") + 1];
         preflightProtocols.push(named);
+        const blocked = options.blocked?.(input.command) ?? null;
         const result =
-          options.preflight === "blocked"
-            ? { status: "blocked", version: "1.1.0", reason: "local update required" }
+          blocked !== null
+            ? { status: "blocked", ...blocked }
             : { status: "ready", version: "1.1.0", launcherProtocol: Number(named) };
         return {
           stdout: JSON.stringify(result),
@@ -349,6 +359,8 @@ it.layer(NodeServices.layer)("server self update", (it) => {
           "Example Corp manages T3 Code updates.",
         );
       }
+      yield* TestClock.adjust("1 hour");
+      expect([...service.urls, ...desktop.urls]).toEqual([]);
       expect([...service.order, ...desktop.order]).toEqual([]);
     }),
   );
@@ -396,11 +408,13 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         mode: "desktop",
         desktopAppUpdate: {
           available: true,
-          run: (reportProgress) =>
-            reportProgress("downloading").pipe(
+          run: (reportProgress, target) => {
+            expect(target).toEqual({ targetVersion: "1.1.0" });
+            return reportProgress("downloading").pipe(
               Effect.andThen(reportProgress("installing")),
               Effect.as({ targetVersion: "1.2.0", method: "desktop-app" as const }),
-            ),
+            );
+          },
           commit: () => Effect.never,
         },
       });
@@ -454,13 +468,30 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       const releaseDownload = yield* Deferred.make<void>();
       const sawDownloading = yield* Deferred.make<void>();
       const accepted = yield* Deferred.make<void>();
+      const markerPublished = yield* Deferred.make<void>();
+      const fs = yield* FileSystem.FileSystem;
       const { selfUpdate, order } = yield* makeHarness({
         beforeDownload: Deferred.await(releaseDownload),
         requestUpdate: () =>
           Effect.sync(() => {
             order.push("accept");
           }).pipe(Effect.andThen(Deferred.succeed(accepted, undefined)), Effect.as("launcher-id")),
-      });
+      }).pipe(
+        // The detached update writes this marker after the handoff; cleanup must not race it.
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          rename: (from, to) =>
+            fs
+              .rename(from, to)
+              .pipe(
+                Effect.tap(() =>
+                  to.endsWith(DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE)
+                    ? Deferred.succeed(markerPublished, undefined)
+                    : Effect.void,
+                ),
+              ),
+        }),
+      );
 
       const consumed = yield* ServerSelfUpdate.updateProgressStream(selfUpdate, gedUpdate).pipe(
         Stream.tap((event) =>
@@ -485,6 +516,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       expect((yield* selfUpdate.update(gedUpdate).pipe(Effect.flip)).reason).toBe(
         "A server update is already in progress.",
       );
+      yield* Deferred.await(markerPublished);
     }),
   );
 });
@@ -519,7 +551,11 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
     const baseDir = input.symlinkedHome ? path.join(tempDir, "linked-home") : realHome;
     const versionsDir = path.join(baseDir, "runtime", "versions");
     yield* TestClock.setTime(24 * 60 * 60 * 1000);
-    for (const version of [staleVersion, packageJson.version]) {
+    for (const version of [
+      staleVersion,
+      packageJson.version,
+      ...(input.managed ? ["1.0.0", "1.1.0"] : []),
+    ]) {
       const directory = path.join(realHome, "runtime", "versions", version);
       yield* fs.makeDirectory(directory, { recursive: true });
       yield* fs.writeFileString(path.join(directory, "t3"), "");
@@ -547,7 +583,7 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
       input.executable === "own runtime"
         ? yield* fs.realPath(path.join(versionsDir, packageJson.version, "t3"))
         : "/usr/local/bin/node";
-    const removed = yield* ServerSelfUpdate.pruneRuntimesOnStart({
+    const removed = yield* ServerSelfUpdate.pruneRuntimes({
       baseDir,
       managed: input.managed ?? false,
     }).pipe(
@@ -571,8 +607,8 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
 
   it.effect("prunes for a boot-service server wherever it runs from", () =>
     Effect.gen(function* () {
-      const { removed } = yield* pruneOnStart({ executable: "elsewhere", managed: true });
-      expect(removed).toEqual([staleVersion]);
+      const { remaining } = yield* pruneOnStart({ executable: "elsewhere", managed: true });
+      expect(remaining).toEqual([packageJson.version, "1.1.0"].toSorted());
     }),
   );
 

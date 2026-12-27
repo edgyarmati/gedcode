@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Generate an ephemeral signing key for the release fixture.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Generate an ephemeral signing key for the release fixture.
 import * as NodeCrypto from "node:crypto";
 
 const { privateKey, publicKey } = NodeCrypto.generateKeyPairSync("ed25519");

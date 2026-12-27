@@ -76,8 +76,10 @@ it.effect("serves a writer's multipart upload to readers with its digest", () =>
   const bucket = memoryBucket();
   const bindings = {
     CLIENTS: bucket,
-    developerKeys: JSON.stringify({ julius: tokenDigest }),
-    readerKeys: JSON.stringify({ "ci-reader": tokenDigest }),
+    credentials: {
+      get: async (key: string) =>
+        key === "writer/julius" || key === "reader/ci-reader" ? tokenDigest : null,
+    },
     readLimit: { limit: async () => ({ success: true }) },
     storeLimit: { limit: async () => ({ success: true }) },
   } as unknown as NativeClients.Bindings["Service"];
@@ -96,6 +98,7 @@ it.effect("serves a writer's multipart upload to readers with its digest", () =>
       headers: { "x-t3-digest": digest, "x-t3-build-ms": "540000" },
     });
     const { uploadId } = (yield* Effect.promise(() => created.json())) as { uploadId: string };
+    expect(bucket.uploads.get(uploadId)?.customMetadata).toEqual({ digest, writer: "julius" });
     const parts = [];
     for (const [index, chunk] of ["native ", "client"].entries()) {
       const response = yield* request(`/uploads/${encodeURIComponent(uploadId)}/${index + 1}`, {
@@ -118,7 +121,7 @@ it.effect("serves a writer's multipart upload to readers with its digest", () =>
     const download = yield* request("", { name: "ci-reader", method: "GET" });
     expect(download.status).toBe(200);
     expect(download.headers.get("x-t3-digest")).toBe(digest);
-    expect(download.headers.get("x-t3-build-ms")).toBe("540000");
+    expect(download.headers.has("x-t3-build-ms")).toBe(false);
     expect(download.headers.get("content-disposition")).toMatch(/filename="[a-f0-9]+\.tgz"$/);
     expect(yield* Effect.promise(() => download.text())).toBe("native client");
 

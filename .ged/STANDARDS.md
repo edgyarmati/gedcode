@@ -15,20 +15,19 @@ rule worth stating twice is upstream's, below.
 | Package manager | `pnpm@12.26.0` (`vp i`). **Never `bun install`.**                                              |
 | Runner / tests  | Vite+ (`vp`), a **global** binary — not a devDependency                                        |
 | Test framework  | `vp test run`. Vitest is dropped via override; `@effect/vitest` is patched to `vite-plus/test` |
-| TypeScript      | `effect-tsgo tsrs --noEmit` (Effect diagnostics and Rust TypeScript checker)                   |
-| Node            | `26.14.0`                                                                                      |
+| TypeScript      | `effect-tsgo vp check` (Effect diagnostics and Rust TypeScript checker)                        |
+| Node            | `26.15.1`                                                                                      |
 
 `vp` installs via `curl -fsSL https://vite.plus | bash` (docs: <https://viteplus.dev/guide/>).
 CI uses `voidzero-dev/setup-vp@v1`.
 
-The `prepare` script runs `vp config --no-agent`. Use the package typecheck task for its Effect diagnostics and TypeScript configuration.
+The `prepare` script runs `vp config --no-agent`. Use the scoped check task for Effect diagnostics and TypeScript checks.
 
 ### Commands
 
 ```sh
 vp fmt [--check]                      # format
-vp lint --report-unused-disable-directives
-vp run --filter <pkg> typecheck       # narrowest affected package only
+vp run check <paths>                  # format, lint and typecheck the affected paths
 vp test run <files>                   # focused tests
 vp run knip:check                     # dead-code check
 ```
@@ -44,8 +43,8 @@ playbook and the implementer and verifier briefs point here.
 | Check     | Command                                                                         |
 | --------- | ------------------------------------------------------------------------------- |
 | Format    | `vp fmt <files>` (the pre-commit hook also runs it)                             |
-| Lint      | `vp lint <paths>`                                                               |
-| Typecheck | `vp run --filter <pkg> typecheck` for each package touched                      |
+| Lint      | `vp run check <paths>`                                                          |
+| Typecheck | Included in `vp run check <paths>`                                              |
 | Test      | `vp test run <files>`; ignore failures under `.claude/worktrees/`, a stale copy |
 
 ## Scope discipline (upstream rule — restated because it reverses v0.4 habits)
@@ -53,7 +52,7 @@ playbook and the implementer and verifier briefs point here.
 > **Do not run repo-wide checks.** No `vp check`, no `vp run -r test`, no `vp run -r typecheck`
 > unless the maintainer asks. CI owns the full suite.
 
-This is the same _policy_ v0.4 had — focused tests, narrowest package typecheck — with different
+This is the same _policy_ v0.4 had — focused tests, scoped type checking — with different
 commands. The v0.4 instinct to reach for a full gate before declaring done is now explicitly wrong.
 
 If an unrelated pre-existing failure blocks the narrow check, document it and stop; do not expand
@@ -74,7 +73,7 @@ The whole modified surface, which a PR must justify adding to:
 | ------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- |
 | `apps/server/src/mcp/McpHttpServer.ts`                                          | 25      | The only assembly point for MCP toolkits                          |
 | `.github/pull_request_template.md`                                              | +16/−24 | Upstream's is written for outside contributors                    |
-| `vite.config.ts`                                                                | +2/−7   | Excludes both native mobile apps from root test discovery         |
+| `vite.config.ts`                                                                | +2/−7   | Excludes uninstalled mobile apps from lint and tests              |
 | `scripts/i18n-check.ts`                                                         | +1/−1   | Checks catalogs for apps installed in the GedCode workspace       |
 | `pnpm-workspace.yaml`                                                           | 10      | Excludes both native mobile apps and configures the Sparkle build |
 | `knip.jsonc`                                                                    | 56      | Scopes the export audit off mobile-only upstream exports          |
@@ -132,7 +131,11 @@ for the install prompt in the empty device list.
 tracing and metrics are removed from the server, clients, providers, relay and launch scripts.
 This includes commands, RPCs, settings, build configuration, translations and tests. An additive
 override would leave paths to turn collection back on. Check new entry points on every sync,
-including HTTP trace propagation. Keep local troubleshooting, resource and usage history.
+including HTTP trace propagation, provider SDK defaults and contributor build reporting in
+`infra/task-cache` and `scripts/mobile-native-client.ts`. Keep local troubleshooting, resource
+and usage history.
+For Copilot, disable session telemetry on creation and resume, including helper sessions,
+and prevent inherited OpenTelemetry configuration from reaching the spawned runtime.
 Upstream's analytics documentation describes T3 Code. The GedCode policy is in the README.
 
 The same rule shapes CI. Upstream's workflows are **not** edited: the ones that cannot run here —
@@ -144,6 +147,11 @@ same reason: they publish the npm `t3` and `@t3code/*` packages, which are not o
 release path is `.github/workflows/ged-release.yml`, which publishes the macOS arm64 build and signed
 Sparkle feed, plus signed Linux CLI archives for stable releases. See
 [Sparkle updates](../docs/ged/sparkle-updates.md) and [Linux installation](../docs/ged/user/install.md#install-a-linux-server).
+
+Remote device helper scripts in `apps/server/src/device` use `~/.gedcode/device` so they cannot
+replace T3 Code's SSH tools. The server contract and client error parser link blocked upgrades
+to the GedCode launcher instructions. The legacy database importer must inspect databases
+read-only before the nightly's WAL compatibility check.
 
 Linux updates touch the archive builder and smoke test, the server CLI, and the boot service's
 runtime and launcher paths. They verify the release manifest and track the installed `gedcode` shim.

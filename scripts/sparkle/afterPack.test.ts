@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - executes the packaging hook with stubbed cache generation and codesigning.
+// oxlint-disable effecttsgo/node-builtin-import -- executes the packaging hook with stubbed cache generation and codesigning.
 import * as NodeFS from "node:fs";
 import * as NodeVM from "node:vm";
 import { describe, expect, it, vi } from "vite-plus/test";

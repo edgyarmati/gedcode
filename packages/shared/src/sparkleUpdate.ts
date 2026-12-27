@@ -1,4 +1,4 @@
-import type { DesktopUpdateChannel } from "@t3tools/contracts";
+import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
 
 /** Stable EdDSA trust anchor embedded in Info.plist; rotating it strands installed apps. */
 export const SPARKLE_ED_PUBLIC_KEY = "OEqTyWgHzGWLdI/c38qOQw+fwKdK+npBmpSEum8e4U4=";

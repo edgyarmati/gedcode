@@ -1,10 +1,21 @@
-// @effect-diagnostics nodeBuiltinImport:off - exercises the real native runner and local HTTP collector.
+// oxlint-disable effecttsgo/node-builtin-import -- exercises the real native runner and local cache server.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
+import start from "./runHook.ts";
+
+it("returns only the configured cache mode without a post-run callback", () => {
+  vi.stubEnv("VP_REMOTE_CACHE_URL", "https://cache.example/projects/test");
+  vi.stubEnv("VP_REMOTE_CACHE", "off");
+  try {
+    expect(start({ root: import.meta.dirname })).toStrictEqual({ remoteCache: "off" });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 it("rejects invalid setup credentials before installing anything and never prints the token", async () => {
   const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "task-cache-setup-"));
@@ -53,7 +64,10 @@ it("rejects invalid setup credentials before installing anything and never print
 
 it("installs without masking .profile and configures CI through bash", async () => {
   const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "task-cache-login-"));
-  const server = NodeHttp.createServer((_request, response) => response.writeHead(204).end());
+  const server = NodeHttp.createServer((request, response) => {
+    const verifying = request.method === "HEAD" && request.url === "/projects/test/store";
+    response.writeHead(verifying ? 204 : 404).end();
+  });
   const run = (args: string[], env: NodeJS.ProcessEnv) =>
     new Promise<string>((resolve, reject) => {
       const child = NodeChildProcess.spawn(args[0]!, args.slice(1), {

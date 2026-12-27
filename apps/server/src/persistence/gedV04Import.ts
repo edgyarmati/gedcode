@@ -4,8 +4,10 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlError from "effect/sql/SqlError";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 import shellSummary from "./Migrations/023_ProjectionThreadShellSummary.ts";
@@ -190,14 +192,22 @@ const inspectLegacy = Effect.fnUntraced(function* (databasePath: string) {
  */
 export const upgradeGedV04Database = Effect.fn("upgradeGedV04Database")(
   function* (databasePath: string, recovery = false) {
-    // Probe only the owned destination/candidate. A writable connection lets SQLite recover a
-    // hot rollback journal after abrupt exit; healthy V2 needs no application writes or backup.
-    if (
-      !(yield* inspectLegacy(databasePath).pipe(
-        Effect.provide(NodeSqliteClient.layer({ filename: databasePath })),
-      ))
-    )
-      return false;
+    // A writable probe can checkpoint a newer database. Only SQLITE_READONLY_ROLLBACK
+    // requires opening a writer to recover a hot journal after an interrupted upgrade.
+    const probe = (readonly: boolean) =>
+      inspectLegacy(databasePath).pipe(
+        Effect.provide(NodeSqliteClient.layer({ filename: databasePath, readonly })),
+      );
+    const legacy = yield* probe(true).pipe(
+      Effect.catchIf(
+        (error) =>
+          SqlError.isSqlError(error) &&
+          Predicate.hasProperty(error.reason.cause, "errcode") &&
+          error.reason.cause.errcode === 776,
+        () => probe(false),
+      ),
+    );
+    if (!legacy) return false;
 
     return yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

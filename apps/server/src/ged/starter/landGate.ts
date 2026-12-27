@@ -187,8 +187,13 @@ export const CROSS_VENDOR_LAND_GATE = OPT_OUT_LAND_GATE.replace(
 );
 
 /** Cross-vendor review is preferred; installed providers do not prove usable quota or auth. */
-export const LAND_GATE = CROSS_VENDOR_LAND_GATE.replace(
+export const PRE_COPILOT_LAND_GATE = CROSS_VENDOR_LAND_GATE.replace(
   `  "codex", "claudeagent", "cursor", "grok", "muse", "pi", "acpregistry", "opencode",`,
   `  "codex", "claudeagent", "cursor", "grok", "fx", "kiro", "muse", "pi", "acpregistry", "opencode",
   "antigravity",`,
+);
+
+export const LAND_GATE = PRE_COPILOT_LAND_GATE.replace(
+  '  "antigravity",',
+  '  "antigravity", "githubcopilot",',
 );

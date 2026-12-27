@@ -3,12 +3,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, GedSetupPreviewResult } from "@t3tools/contracts";
-import { msg, part, plural, T, useGT, Var } from "gt-react";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GedSetupPreviewResult } from "@t3tools/contracts/ged";
+import { type M, msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 
-import { m } from "../../i18n/messages";
 import { gedSetupApply, gedSetupPreview, gedSetupStatus } from "../../state/ged";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
@@ -55,7 +55,7 @@ export function GedSetupDialogHost() {
   ) : null;
 }
 
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, m: M): string {
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
     : m(msg("An error occurred."));
@@ -68,6 +68,7 @@ type PreviewState =
 
 function GedSetupDialog({ target }: { readonly target: GedSetupTarget }) {
   const gt = useGT();
+  const m = useMessages();
   const preview = useEnvironmentQuery(
     gedSetupPreview({ environmentId: target.environmentId, input: { cwd: target.cwd } }),
   );
@@ -93,7 +94,7 @@ function GedSetupDialog({ target }: { readonly target: GedSetupTarget }) {
     setApplying(false);
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result))
-        setApplyError(errorMessage(squashAtomCommandFailure(result)));
+        setApplyError(errorMessage(squashAtomCommandFailure(result), m));
       return;
     }
     const count = result.value.written.length;

@@ -1,12 +1,13 @@
+import { DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE } from "@t3tools/contracts/desktopBootstrap";
+import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
 import {
-  DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   ServerSelfUpdateError,
-  type ServerSelfUpdateCapability,
   type ServerSelfUpdateInput,
   type ServerSelfUpdateProgressEvent,
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
-} from "@t3tools/contracts";
+  type ServerUpdateRefusal,
+} from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -18,7 +19,8 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import { HttpClient } from "effect/http";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as HttpClient from "effect/http/HttpClient";
 
 import {
   CLI_RELEASE_BASE_URL_ENV,
@@ -72,48 +74,65 @@ export class ServerSelfUpdate extends Context.Service<
   }
 >()("t3/cloud/selfUpdate/ServerSelfUpdate") {}
 
+/** Releases background staging refused until a restart. Clients can offer an older one than the
+ * newest, so each is kept. Client configs carry them. */
+export class RefusedUpdates extends Context.Service<
+  RefusedUpdates,
+  SubscriptionRef.SubscriptionRef<ReadonlyArray<ServerUpdateRefusal>>
+>()("t3/cloud/selfUpdate/RefusedUpdates") {}
+
+export const layerRefusedUpdates = Layer.effect(
+  RefusedUpdates,
+  SubscriptionRef.make<ReadonlyArray<ServerUpdateRefusal>>([]),
+);
+
 /**
  * A server starting from the runtime its launcher settled on means runtimes left by earlier
  * updates can go. The boot service says so through its IPC context. The SSH launcher and the
  * install script's `t3` start this home's pinned runtime directly, without one.
  */
-export const pruneRuntimesOnStart = Effect.fn("cloud.server_self_update.prune_on_start")(
-  function* (input: { readonly baseDir: string; readonly managed: boolean }) {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const platform = yield* HostProcess.Platform;
-    const executablePath = yield* HostProcess.ExecutablePath;
-    const { entryPath } = pinnedRuntimePaths(path, input.baseDir, packageJson.version, platform);
-    // The executable path is resolved, so it names the real path of a symlinked T3 home.
-    const realEntryPath = yield* fs.realPath(entryPath).pipe(Effect.orElseSucceed(() => entryPath));
-    if (!input.managed && executablePath !== entryPath && executablePath !== realEntryPath) {
-      return [];
-    }
-    const unitPath = yield* bootServiceUnitPath();
-    // A stopped service's unit still names the launcher runtime it will start.
-    const unit =
-      unitPath === undefined
-        ? Option.none<string>()
-        : yield* fs.readFile(unitPath).pipe(Effect.map(decodeServiceUnit), Effect.option);
-    const program = Option.flatMapNullishOr(unit, bootServiceProgramOf);
-    // The unit may name it through another spelling of a symlinked T3 home.
-    const references = Option.isNone(program)
-      ? []
-      : [
-          program.value,
-          yield* fs.realPath(program.value).pipe(Effect.orElseSucceed(() => program.value)),
-        ];
-    const removed = yield* prunePinnedRuntimes({
-      baseDir: input.baseDir,
-      keep: [packageJson.version],
-      references,
-    });
-    if (removed.length > 0) {
-      yield* Effect.logInfo("Removed unused t3 runtimes.", { versions: removed });
-    }
-    return removed;
-  },
-);
+export const pruneRuntimes = Effect.fn("cloud.server_self_update.prune")(function* (input: {
+  readonly baseDir: string;
+  readonly managed: boolean;
+  readonly staged?: string;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  const executablePath = yield* HostProcess.ExecutablePath;
+  const { entryPath } = pinnedRuntimePaths(path, input.baseDir, packageJson.version, platform);
+  // The executable path is resolved, so it names the real path of a symlinked T3 home.
+  const realEntryPath = yield* fs.realPath(entryPath).pipe(Effect.orElseSucceed(() => entryPath));
+  if (!input.managed && executablePath !== entryPath && executablePath !== realEntryPath) {
+    return [];
+  }
+  const unitPath = yield* bootServiceUnitPath();
+  // A stopped service's unit still names the launcher runtime it will start.
+  const unit =
+    unitPath === undefined
+      ? Option.none<string>()
+      : yield* fs.readFile(unitPath).pipe(Effect.map(decodeServiceUnit), Effect.option);
+  const program = Option.flatMapNullishOr(unit, bootServiceProgramOf);
+  // The unit may name it through another spelling of a symlinked T3 home.
+  const references = Option.isNone(program)
+    ? []
+    : [
+        program.value,
+        yield* fs.realPath(program.value).pipe(Effect.orElseSucceed(() => program.value)),
+      ];
+  const removed = yield* prunePinnedRuntimes({
+    baseDir: input.baseDir,
+    keep: input.staged === undefined ? [packageJson.version] : [packageJson.version, input.staged],
+    ...(input.managed && input.staged === undefined
+      ? { preserveUpdateFor: packageJson.version }
+      : {}),
+    references,
+  });
+  if (removed.length > 0) {
+    yield* Effect.logInfo("Removed unused t3 runtimes.", { versions: removed });
+  }
+  return removed;
+});
 
 /** The client checks this when planning; the host checks again because its database may have
  * moved on since (another client updated it). Stable and Nightly each build their own commits,
@@ -153,9 +172,9 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
       yield* Config.String(CLI_RELEASE_BASE_URL_ENV).pipe(Config.option),
     )?.trim() ||
       undefined);
-  const inFlight = yield* Ref.make(false);
+  const installing = yield* Ref.make(false);
 
-  yield* pruneRuntimesOnStart({ baseDir: serverConfig.baseDir, managed: launcher.managed }).pipe(
+  yield* pruneRuntimes({ baseDir: serverConfig.baseDir, managed: launcher.managed }).pipe(
     Effect.forkScoped,
   );
 
@@ -193,12 +212,10 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
       const unsafeCrossing = input.channel === undefined ? null : crossesTrackUnsafely(input);
       if (unsafeCrossing !== null) return yield* failWith(unsafeCrossing);
       if (desktopAppUpdate.available) {
-        return yield* desktopAppUpdate.run(
-          reportProgress,
-          input.channel === undefined
-            ? undefined
-            : { channel: input.channel, targetVersion: input.targetVersion },
-        );
+        return yield* desktopAppUpdate.run(reportProgress, {
+          targetVersion: input.targetVersion,
+          ...(input.channel === undefined ? {} : { channel: input.channel }),
+        });
       }
       return yield* failWith(
         "This server is managed by the T3 Code desktop app on its machine; update the desktop app to update it.",
@@ -218,7 +235,10 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
     if (!isExactServiceVersion(targetVersion)) {
       return yield* failWith(`'${targetVersion}' is not an exact t3 version.`);
     }
-    if (yield* Ref.getAndSet(inFlight, true)) {
+    // The pinned runtime lock serializes preparation. A click can wait for staging, but only
+    // one request may hand off to the launcher.
+    const stageOnly = input.stageOnly === true;
+    if (yield* stageOnly ? Ref.get(installing) : Ref.getAndSet(installing, true)) {
       return yield* failWith("A server update is already in progress.");
     }
 
@@ -276,8 +296,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
         }),
       );
 
-      if (input.stageOnly === true) {
-        yield* Ref.set(inFlight, false);
+      if (stageOnly) {
         return { targetVersion, method: "boot-service" as const };
       }
       yield* reportProgress("installing");
@@ -308,7 +327,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
         runtimePath: paths.entryPath,
       });
       return { targetVersion, method: "boot-service" as const, updateId };
-    }).pipe(Effect.onError(() => Ref.set(inFlight, false)));
+    }).pipe(Effect.onError(() => (stageOnly ? Effect.void : Ref.set(installing, false))));
   });
 
   return ServerSelfUpdate.of({

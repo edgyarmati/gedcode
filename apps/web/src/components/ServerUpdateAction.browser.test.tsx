@@ -3,11 +3,13 @@ import {
   BearerConnectionProfile,
   BearerConnectionTarget,
 } from "@t3tools/client-runtime/connection";
-import { AuthSessionState, EnvironmentId } from "@t3tools/contracts";
+import { AuthSessionState } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 

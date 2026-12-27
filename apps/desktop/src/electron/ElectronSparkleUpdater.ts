@@ -1,4 +1,4 @@
-import type { DesktopUpdateChannel } from "@t3tools/contracts";
+import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
 import type { SparkleBridge, SparkleBridgeEvent } from "electron-sparkle-updater";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -280,7 +280,8 @@ export function make(dependencies: ElectronSparkleUpdaterDependencies) {
     )(function () {
       return Effect.void;
     }),
-    checkForUpdates: Effect.suspend(() => {
+    prepareInstall: Effect.void,
+    checkForUpdates: Effect.fn("ElectronSparkleUpdater.checkForUpdates")(function () {
       if (offered !== null) {
         const payload = offered;
         return Effect.sync(() => {

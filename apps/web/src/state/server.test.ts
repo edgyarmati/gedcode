@@ -4,14 +4,17 @@ import {
   RelayConnectionTarget,
   type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
-import { EnvironmentId, type KeybindingRule, type ServerConfig } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { KeybindingRule } from "@t3tools/contracts/keybindings";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import {
   DEFAULT_KEYBINDINGS,
   DEFAULT_RESOLVED_KEYBINDINGS,
   compileResolvedKeybindingsConfig,
   extractKeybindingOverrides,
 } from "@t3tools/shared/keybindings";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -49,16 +52,19 @@ type Environment = ReturnType<typeof environment>;
 
 function makeHarness(input: {
   primaryEnvironmentId?: EnvironmentId | null;
+  localEnvironmentId?: EnvironmentId | null;
   primaryConfig?: ServerConfig | null;
   environments?: ReadonlyArray<readonly [EnvironmentId, Environment]>;
 }) {
   const primaryEnvironmentIdAtom = Atom.make(input.primaryEnvironmentId ?? null);
+  const localEnvironmentIdAtom = Atom.make(input.localEnvironmentId ?? null);
   const primaryConfigAtom = Atom.make(input.primaryConfig ?? null);
   const environmentsAtom = Atom.make<ReadonlyMap<EnvironmentId, Environment>>(
     new Map(input.environments ?? []),
   );
   const keybindingsAtom = createShortcutKeybindingsAtom({
     primaryEnvironmentIdAtom,
+    localEnvironmentIdAtom,
     primaryConfigAtom,
     environmentsAtom,
   });
@@ -87,6 +93,26 @@ afterEach(() => {
 });
 
 describe("createShortcutKeybindingsAtom", () => {
+  it("prefers this computer's connected environment without a primary", () => {
+    const harness = makeHarness({
+      localEnvironmentId: B,
+      environments: [
+        [A, environment("connected", config(STALE))],
+        [B, environment("connected", config(SWAPPED))],
+      ],
+    });
+    expect(harness.cmdN()).toBe("chat.newLocal");
+
+    harness.registry.set(
+      harness.environmentsAtom,
+      new Map([
+        [A, environment("connected", config(STALE))],
+        [B, environment("offline", config(SWAPPED))],
+      ]),
+    );
+    expect(harness.cmdN()).toBe("chat.newWithoutProject");
+  });
+
   it("updates shortcuts from the first connected, configured environment without a primary", () => {
     const harness = makeHarness({});
     const aConfig = config(STALE);

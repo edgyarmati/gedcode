@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Exercises packaging in a temporary filesystem.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeURL from "node:url";
 

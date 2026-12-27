@@ -1,4 +1,5 @@
-// @effect-diagnostics anyUnknownInErrorContext:off layerMergeAllWithDependencies:off - Alchemy provider helpers expose framework-owned any requirements.
+import * as AWS from "@alchemy.run/aws";
+// oxlint-disable effecttsgo/layer-merge-all-with-dependencies -- Alchemy provider helpers expose framework-owned any requirements.
 import * as Alchemy from "alchemy";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle";
@@ -22,7 +23,10 @@ export default Alchemy.Stack(
       Planetscale.providers(),
       PreviewTunnelSweepProvider(),
     ),
-    state: Cloudflare.state(),
+    // Secrets are sealed client-side under infra/state-key's KMS key before they reach the store.
+    state: Cloudflare.state().pipe(
+      Layer.provide(AWS.stateEncryption({ kmsKeyId: "alias/t3code-alchemy-state" })),
+    ),
   },
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack;

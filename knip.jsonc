@@ -11,6 +11,8 @@
       "entry": [
         // CodeRabbit loads its configuration by filename.
         ".coderabbit.config.ts",
+        // scripts/i18n-untranslated.ts passes it to `vp lint --config`.
+        "vite.i18n-audit.config.ts",
         ".github/scripts/thread-transfer-report.cjs",
         ".github/scripts/pr-limits.cjs",
         ".github/scripts/test-delta.cjs",
@@ -26,15 +28,17 @@
       // Knip loads its preprocessor through a CLI option; native verification and
       // worktree setup (from t3.json) run directly. release-desktop.yml bundles the
       // Windows verify script with esbuild through a path knip does not trace,
-      // electron-builder loads the macOS signer and the Linux afterPack hook by path, and mobile-e2e.ts runs
+      // electron-builder loads the macOS signer and the macOS and Linux afterPack hooks by path, and mobile-e2e.ts runs
       // agent-device's CLI by path, and mobile-behavior.ts spawns its runner by path.
       // release-desktop.yml runs the desktop launch check through xvfb-run, which knip
       // does not trace.
       "entry": [
         // These fixture scripts are injected into a browser page by path.
         "fixtures/*/*.js",
+        "generate-mobile-wrapped.ts",
         "knip-schemas.ts",
         "linux-after-pack.ts",
+        "macos-after-pack.ts",
         "mobile-behavior/fake-fx.ts",
         "mobile-behavior/run.ts",
         "mobile-native-client.ts",
@@ -48,7 +52,6 @@
         "smoke-desktop-app.ts",
         "verify-windows-desktop-artifact.ts",
       ],
-      "ignoreDependencies": ["esbuild"],
       // The `t3` npm package's files: copied into the package, never imported.
       "ignore": ["npm-launcher/**"],
     },
@@ -57,9 +60,10 @@
       "entry": [
         "src/bin.ts!",
         "src/claude-history-worker.ts!",
+        // The server reads these scripts as text and embeds them in the CLI bundle.
+        "src/**/*.raw.{js,mjs,cjs}!",
         "scripts/cli.ts",
         "scripts/fetch-expo-schema.ts",
-        "scripts/probe-claude-fork-local-rollback-replay.ts",
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",
@@ -79,6 +83,8 @@
         "koffi",
         "speech-rule-engine",
         "transcribe-cpp",
+        // Required by name inside the cleanup tagger's inline worker.
+        "onnxruntime-node",
       ],
     },
     "apps/desktop": {
@@ -107,15 +113,21 @@
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
       // fixtures run under node.
-      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
+      "entry": [
+        "src/epubPreviewMain.tsx!",
+        "src/components/wrapped/mobileWrappedEntry.tsx!",
+        "src/components/wrapped/mobileWrappedUtilsShim.ts!",
+        "scripts/warm-dep-cache.ts",
+        "test/fixtures/**/*.mjs",
+      ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
     },
     "apps/docs": {
-      // The blume CLI loads its config by file name.
-      "entry": ["blume.config.ts!"],
+      // The blume CLI loads its config and component overrides by file name.
+      "entry": ["blume.config.ts!", "components.ts!"],
     },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
@@ -123,15 +135,17 @@
       "ignoreDependencies": ["@astrojs/check", "@t3tools/docs"],
     },
     "apps/mobile-nitro": {
-      // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
       // Nitro UI loads the bundler plugin by its path in app.json.
-      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx", "bundler/stripImportMetaEnv.ts"],
+      "ignore": ["bundler/stripImportMetaEnv.ts"],
     },
     "apps/mobile": {
+      // Read the resolver and transformer without bundling WebViews or generating licenses.
+      "metro": { "config": ["metro.base.js", "package.json"] },
       // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
       "entry": [
         "index.ts!",
         "fingerprint.config.js",
+        "metro.config.js!",
         "plugins/*.cjs",
         "scripts/generate-device-stream.mts",
         "src/features/devices/device-stream.browser.ts!",
@@ -160,14 +174,17 @@
         "scripts/install.ts",
         "scripts/install-ci.ts",
         "src/runHook.ts",
-        "src/flush.ts",
         "src/nativeRunHook.js",
         "src/preload.mjs",
       ],
     },
+    "infra/state-key": {
+      "entry": ["alchemy.run.ts!"],
+    },
     "infra/relay": {
       // Alchemy loads src/worker.ts as the Worker entry and reads its default export.
       "entry": ["alchemy.run.ts!", "src/persistence/schema.ts!", "src/worker.ts!"],
+      "vitest": { "entry": ["{src,stories}/**/*.{test,story}.ts"] },
     },
     "packages/*": {
       // These workspace packages are private to this monorepo.
@@ -178,22 +195,59 @@
     "packages/client-runtime": {
       "includeEntryExports": true,
       "ignoreIssues": {
+        "src/accessMatrix.ts": ["exports"],
+        "src/acpAgents.ts": ["exports"],
+        "src/acpSessions.ts": ["exports"],
+        "src/appStore.ts": ["exports"],
+        "src/chatGptAccounts.ts": ["exports"],
+        "src/checkoutBranch.ts": ["exports"],
+        "src/cloudLink.ts": ["exports"],
+        "src/composerEditor/triggerContinuation.ts": ["exports"],
         "src/connection/routes.ts": ["exports"],
+        "src/customModelEditor.ts": ["exports"],
+        "src/environmentAccess.ts": ["exports"],
+        "src/environmentForm.ts": ["exports"],
+        "src/environmentMatrix.ts": ["exports"],
         "src/errors/translatable.ts": ["exports"],
+        "src/groupedRowDrag.ts": ["exports"],
+        "src/htmlRenderCitation.ts": ["exports"],
         "src/issueLinks.ts": ["exports"],
         "src/issueList.ts": ["exports"],
+        "src/issuePresentation.ts": ["exports"],
+        "src/machineSymbols.ts": ["exports"],
+        "src/mcpServerForm.ts": ["exports"],
+        "src/mobileTerminalInput.ts": ["exports"],
+        "src/mobileThreadTitle.ts": ["exports"],
+        "src/modelOptionMemory.ts": ["exports"],
+        "src/newProvider.ts": ["exports"],
         "src/operations/projects.ts": ["exports"],
         "src/operations/threadTitle.ts": ["exports"],
         "src/platform/index.ts": ["exports"],
         "src/platform/threadCacheEncoding.ts": ["exports"],
+        "src/providerAdvanced.ts": ["exports"],
         "src/providerClients.ts": ["exports"],
+        "src/providerInstall.ts": ["exports"],
+        "src/providerInstanceDraft.ts": ["exports"],
+        "src/providerModels.ts": ["exports"],
+        "src/providerPageText.ts": ["exports"],
+        "src/providerSecretForms.ts": ["exports"],
+        "src/providerUpdateAll.ts": ["exports"],
+        "src/providersMatrix.ts": ["exports"],
         "src/pullRequestList.ts": ["exports"],
         "src/pullRequestMarkdown.ts": ["exports"],
+        "src/pullRequestReactions.ts": ["exports"],
+        "src/pullRequestReferences.ts": ["exports"],
         "src/pullRequestReviewDrafts.ts": ["exports"],
+        "src/relativeTime.ts": ["exports"],
         "src/relay/managedRelay.ts": ["exports"],
+        "src/reviewDiffReuse.ts": ["exports"],
         "src/reviewGuideTour.ts": ["exports"],
+        "src/scopedChoice.ts": ["exports"],
+        "src/secretRequest.ts": ["exports"],
         "src/sideThread.ts": ["exports"],
         "src/sourceControlClients.ts": ["exports"],
+        "src/state/assetImageCacheKey.ts": ["exports"],
+        "src/state/assets.ts": ["exports"],
         "src/state/attachments.ts": ["exports"],
         "src/state/checkpointDiff.ts": ["exports"],
         "src/state/device.ts": ["exports"],
@@ -205,27 +259,48 @@
         "src/state/projectGrouping.ts": ["exports"],
         "src/state/projects.ts": ["exports"],
         "src/state/pullRequests.ts": ["exports"],
+        "src/state/savedDrafts.ts": ["exports"],
+        "src/state/sharedSettings.ts": ["exports"],
         "src/state/shell.ts": ["exports"],
         "src/state/shellPullRequests.ts": ["exports"],
-        "src/state/threadSettled.ts": ["exports"],
         "src/state/terminalOutput.ts": ["exports"],
         "src/state/terminalSession.ts": ["exports"],
+        "src/state/threadExecution.ts": ["exports"],
+        "src/state/threadGroups.ts": ["exports"],
+        "src/state/threadHistoryMerge.ts": ["exports"],
+        "src/state/threadListLayout.ts": ["exports"],
         "src/state/threadListV2.ts": ["exports"],
         "src/state/threadOrder.ts": ["exports"],
         "src/state/threadOrderHold.ts": ["exports"],
         "src/state/threadOutbox.ts": ["exports"],
         "src/state/threadProviderInstance.ts": ["exports"],
         "src/state/threadRepositories.ts": ["exports"],
+        "src/state/threadSearch.ts": ["exports"],
         "src/state/threadSelection.ts": ["exports"],
+        "src/state/threadSettled.ts": ["exports"],
         "src/state/threadState.ts": ["exports"],
+        "src/state/threadStatus.ts": ["exports"],
         "src/state/threadSubagents.ts": ["exports"],
         "src/state/threadUndo.ts": ["exports"],
+        "src/state/usage.ts": ["exports"],
+        "src/state/usageAccess.ts": ["exports"],
         "src/state/usageProgress.ts": ["exports"],
+        "src/state/vcs.ts": ["exports"],
         "src/state/workspace.ts": ["exports"],
+        "src/state/wrapped.ts": ["exports"],
+        "src/textGenerators.ts": ["exports"],
         "src/textPaste.ts": ["exports"],
+        "src/threadGroupEditor.ts": ["exports"],
+        "src/threadJumpHints.ts": ["exports"],
+        "src/threadMessageJump.ts": ["exports"],
         "src/threadPullRequests.ts": ["exports"],
+        "src/toolsMatrix.ts": ["exports"],
+        "src/typedText.ts": ["exports"],
+        "src/usageSources.ts": ["exports"],
         "src/userMessage.ts": ["exports"],
         "src/voice-input/*.ts": ["exports", "nsExports"],
+        "src/welcomeMotion.ts": ["exports"],
+        "src/wordDiffCoverage.ts": ["exports"],
         "src/work-log/presentation.ts": ["exports"],
         "src/work-log/threadFeed.ts": ["exports"],
         "src/workflows.ts": ["exports"],
@@ -241,20 +316,34 @@
     },
     "packages/shared": {
       "includeEntryExports": true,
+      // The HTML render generator bundles these entries by path.
+      "entry": [
+        "src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage,selection}.js!",
+      ],
       "ignoreIssues": {
         "src/cliRelease.ts": ["exports"],
+        "src/composerContextLegacy.ts": ["exports"],
         "src/composerContextReferences.ts": ["exports"],
+        "src/composerInlineTokens.ts": ["exports"],
         "src/fileLinks.ts": ["exports"],
         "src/filePreview.ts": ["exports"],
         "src/formatBytes.ts": ["exports"],
         "src/htmlRender.ts": ["exports"],
         "src/markdownFileIcon.ts": ["exports"],
+        "src/markdownLinks.ts": ["exports"],
+        "src/markdownNativeAutolinks.ts": ["exports"],
+        "src/markdownProseFileLinks.ts": ["exports"],
         "src/markdownScriptPunctuationAutolinks.ts": ["exports"],
+        "src/markdownStreamBlocks.ts": ["exports"],
         "src/markdownWindowsPaths.ts": ["exports"],
         "src/mobileTheme.ts": ["exports"],
+        "src/model.ts": ["exports"],
         "src/projectFaviconColorScheme.ts": ["exports"],
+        "src/promptLinks.ts": ["exports"],
+        "src/promptLinksCopy.ts": ["exports"],
         "src/remote.ts": ["exports"],
         "src/reviewCommentFormat.ts": ["exports"],
+        "src/speech.ts": ["exports"],
         "src/textDirection.ts": ["exports"],
         "src/themePalettes.ts": ["exports"],
         "src/themePreview.ts": ["exports"],

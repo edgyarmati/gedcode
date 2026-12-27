@@ -1,20 +1,28 @@
+import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  isManagedSettingPath,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { msg } from "gt-i18n";
+import { Platform } from "nitro-ui-core";
+import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { environmentPresentations } from "../../state/environments.ts";
-import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
+import {
+  preferencesAtom,
+  preferencesLoadedAtom,
+  savePreferences,
+} from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import { Pressable } from "../../ui/Pressable.tsx";
+import { useTheme } from "../../ui/theme.ts";
 import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
 
 interface LabsEnvironment {
@@ -24,12 +32,13 @@ interface LabsEnvironment {
 }
 
 type MachineBetaSetting =
-  | "linkedEnvironmentsEnabled"
   | "fastWorktreeCheckout"
-  | "threadGroupsEnabled";
+  | "deleteOldToolCalls"
+  | "threadGroupsEnabled"
+  | "backgroundCompactionEnabled";
 
 const updateSettings = (environmentId: EnvironmentId, patch: ServerSettingsPatch) =>
-  void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
+  runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
     environmentId,
     input: { patch },
   });
@@ -53,17 +62,27 @@ function useConnectedEnvironments(): ReadonlyArray<LabsEnvironment> {
 /** apps/mobile's Labs page: per-machine betas, each machine's own setting deciding. */
 export function LabsScreen() {
   const m = useMessages();
+  const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
+  const noticeDismissed = useAtomValue(preferencesAtom, (prefs) => prefs.labsWarningAccepted);
+  const groupTint = useAtomValue(preferencesAtom, (prefs) => prefs.sidebarThreadGroupTint);
   const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.boringSidebarEnabled);
+  const foldBackgroundUpdates = useAtomValue(
+    preferencesAtom,
+    (prefs) => prefs.foldBackgroundUpdates,
+  );
   const environments = useConnectedEnvironments();
-  const peerLinks = environments.filter((entry) => entry.config.environment.capabilities.peerLinks);
   const threadGroups = environments.filter(
     (entry) => entry.config.environment.capabilities.threadGroups,
   );
   const fastCheckout = environments.filter(
     (entry) => entry.config.environment.capabilities.fastWorktreeCheckout === true,
   );
+  const oldToolCalls = environments.filter(
+    (entry) => entry.config.environment.capabilities.deleteOldToolCalls === true,
+  );
   return (
     <SettingsPage>
+      {preferencesLoaded && !noticeDismissed ? <LabsNotice key="labs-notice" /> : null}
       <GroupedSection
         key="sidebar"
         title={m(msg("Sidebar"))}
@@ -78,15 +97,39 @@ export function LabsScreen() {
           value={boringSidebarEnabled}
           onChange={(value) => void savePreferences({ boringSidebarEnabled: value })}
         />
+        <ToggleRow
+          title={m(msg("Group color background"))}
+          value={groupTint}
+          onChange={(value) => void savePreferences({ sidebarThreadGroupTint: value })}
+        />
+      </GroupedSection>
+      <GroupedSection
+        key="chat"
+        title={m(msg("Chat"))}
+        footer={m(
+          msg(
+            "Fold short subagent and pull request updates once a newer reply replaces them. Expand the work duration to see them again.",
+          ),
+        )}
+      >
+        <ToggleRow
+          title={m(msg("Fold background updates"))}
+          value={foldBackgroundUpdates}
+          onChange={(value) => void savePreferences({ foldBackgroundUpdates: value })}
+        />
       </GroupedSection>
       {threadGroups.length === 0 ? null : (
         <GroupedSection
           key="groups"
           title={m(msg`Beta: ${{ feature: m(msg("Thread groups")) }}`)}
           footer={m(
-            msg(
-              "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
-            ),
+            Platform.OS === "ios"
+              ? msg(
+                  "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
+                )
+              : msg(
+                  "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
+                ),
           )}
         >
           {threadGroups.map((entry) => (
@@ -98,32 +141,13 @@ export function LabsScreen() {
           ))}
         </GroupedSection>
       )}
-      {peerLinks.length === 0 ? null : (
-        <GroupedSection
-          key="links"
-          title={m(msg`Beta: ${{ feature: m(msg("Linked environments")) }}`)}
-          footer={m(
-            msg(
-              "Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.",
-            ),
-          )}
-        >
-          {peerLinks.map((entry) => (
-            <MachineBetaRow
-              key={entry.environmentId}
-              environment={entry}
-              setting="linkedEnvironmentsEnabled"
-            />
-          ))}
-        </GroupedSection>
-      )}
       {fastCheckout.length === 0 ? null : (
         <GroupedSection
           key="checkout"
           title={m(msg`Beta: ${{ feature: m(msg("Fast worktree checkout")) }}`)}
           footer={m(
             msg(
-              "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+              "On Windows and Linux, prepares a new thread’s worktree while you type. If you don’t send, it’s deleted after five minutes. On a Mac, clones new worktrees from a cached checkout, which is deleted when you turn this off.",
             ),
           )}
         >
@@ -136,10 +160,92 @@ export function LabsScreen() {
           ))}
         </GroupedSection>
       )}
-      {peerLinks.length + threadGroups.length + fastCheckout.length === 0 ? (
+      {oldToolCalls.length === 0 ? null : (
+        <GroupedSection
+          key="old-tool-calls"
+          title={m(msg`Beta: ${{ feature: m(msg("Delete old tool calls")) }}`)}
+          footer={m(
+            msg(
+              "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
+            ),
+          )}
+        >
+          {oldToolCalls.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="deleteOldToolCalls"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {environments.length === 0 ? null : (
+        <GroupedSection
+          key="compaction"
+          title={m(msg`Beta: ${{ feature: m(msg("Background compaction")) }}`)}
+          footer={m(backgroundCompactionDescription)}
+        >
+          {environments.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="backgroundCompactionEnabled"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {environments.length === 0 ? (
         <Note key="empty">{m(msg("Connect an environment to try its betas."))}</Note>
       ) : null}
     </SettingsPage>
+  );
+}
+
+function LabsNotice() {
+  const m = useMessages();
+  const theme = useTheme();
+  return (
+    <View
+      layout={{
+        flexDirection: "row",
+        gap: 12,
+        paddingTop: 12,
+        paddingBottom: 12,
+        paddingLeft: 14,
+        paddingRight: 6,
+        borderWidth: 1,
+      }}
+      style={{
+        background: theme.warningBackground,
+        borderColor: theme.warningBorder,
+        cornerRadius: 16,
+      }}
+    >
+      <View layout={{ paddingTop: 2 }}>
+        <Icon name="exclamationmark.triangle" size={16} color={theme.warningForeground} />
+      </View>
+      <View layout={{ flex: 1, gap: 2 }}>
+        <Text fontSize={16} fontWeight="bold" color={theme.warningForeground} numberOfLines={0}>
+          {m(msg("These are EXPERIMENTAL features."))}
+        </Text>
+        <Text fontSize={14} color={theme.warningForeground} numberOfLines={0}>
+          {m(msg("Things here can break, change and disappear at any point"))}
+        </Text>
+      </View>
+      <Pressable
+        onPress={() => void savePreferences({ labsWarningAccepted: true })}
+        accessibilityTitle={m(msg("Dismiss"))}
+        layout={{
+          width: 40,
+          height: 40,
+          marginTop: -10,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Icon name="xmark" size={14} color={theme.warningForeground} />
+      </Pressable>
+    </View>
   );
 }
 

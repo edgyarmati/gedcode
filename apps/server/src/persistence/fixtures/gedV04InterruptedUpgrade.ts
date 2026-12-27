@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Subprocess crash injection at an actual normalization write.
 import * as NodeSqlite from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

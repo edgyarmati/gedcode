@@ -4,16 +4,17 @@ GedCode drives coding agents you already have. Open **Settings → Providers**, 
 and enable the provider you want. Installation, login and configuration belong to the machine that runs
 the agents, even when you connect from another device.
 
-| Provider    | Install and authenticate                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------- |
-| Codex       | Install [Codex CLI](https://developers.openai.com/codex/cli), then run `codex login`.             |
-| Claude      | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.      |
-| Grok Build  | Sign in under **Settings → Providers → Grok Build** with a paid plan.                             |
-| OpenCode    | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                          |
-| Antigravity | Install its runtime and sign in with Google from provider settings.                               |
-| Pi          | Install [Pi](https://pi.dev) (Node.js 22.19 or newer), then run `pi` and `/login`.                |
-| Muse Code   | Install [Muse Code](https://dev.meta.ai/docs/muse-code), run `muse login`, then enable it (beta). |
-| Other ACP   | Add an agent from the ACP Registry, or a local command, under **Add provider**.                   |
+| Provider       | Install and authenticate                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| Codex          | Install [Codex CLI](https://developers.openai.com/codex/cli), then run `codex login`.             |
+| GitHub Copilot | Install the GitHub Copilot CLI on the host and sign in under **Settings → Providers**.            |
+| Claude         | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.      |
+| Grok Build     | Sign in under **Settings → Providers → Grok Build** with a paid plan.                             |
+| OpenCode       | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                          |
+| Antigravity    | Install its runtime and sign in with Google from provider settings.                               |
+| Pi             | Install [Pi](https://pi.dev) (Node.js 22.19 or newer), then run `pi` and `/login`.                |
+| Muse Code      | Install [Muse Code](https://dev.meta.ai/docs/muse-code), run `muse login`, then enable it (beta). |
+| Other ACP      | Add an agent from the ACP Registry, or a local command, under **Add provider**.                   |
 
 Provider CLIs must be on the server's `PATH`. If GedCode cannot find one, set its **Binary path** in
 provider settings, especially when you use a version manager. After changing a login or configuration,

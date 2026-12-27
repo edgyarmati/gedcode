@@ -29,7 +29,7 @@ jobs:
       version: "0.0.0"
 
   checks:
-    name: Format, lint, unused code
+    name: Check unused code
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -52,12 +52,6 @@ jobs:
       # knip resolves the desktop app's dependencies, which needs the runtime.
       - name: Ensure Electron runtime is installed
         run: vp run --filter @t3tools/desktop ensure:electron
-
-      - name: Format
-        run: vp fmt --check
-
-      - name: Lint
-        run: vp lint --report-unused-disable-directives
 
       - name: Check unused code
         run: vp run knip:check
@@ -85,8 +79,8 @@ jobs:
       - name: Ensure Electron runtime is installed
         run: vp run --filter @t3tools/desktop ensure:electron
 
-      - name: Typecheck
-        run: vp run -r --concurrency-limit 2 typecheck
+      - name: Format, lint and typecheck
+        run: vp run check
 
   # Upstream's own suites, as upstream's ci.yml splits them. GedCode edits identity in upstream
   # source, and these are what notice when an upstream assertion still expects T3's.

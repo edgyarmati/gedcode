@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a project id becomes a filename through a hash.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a project id becomes a filename through a hash.
 import * as NodeCrypto from "node:crypto";
 
 import * as Context from "effect/Context";

@@ -1,4 +1,4 @@
-import { GED_WS_METHODS, GedSetupRpcError, type GedSetupInput } from "@t3tools/contracts";
+import { GED_WS_METHODS, GedSetupRpcError, type GedSetupInput } from "@t3tools/contracts/ged";
 import * as Effect from "effect/Effect";
 
 import * as GedSetup from "./GedSetup.ts";

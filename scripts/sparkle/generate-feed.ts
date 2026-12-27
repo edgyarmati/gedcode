@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - Build-time release script: derives an Ed25519 public key and pipes the signing seed to Sparkle tools over stdin.
+// oxlint-disable effecttsgo/node-builtin-import -- Build-time release script: derives an Ed25519 public key and pipes the signing seed to Sparkle tools over stdin.
 /** Generate an appcast only if the seed matches the app's public key, the feed
     points at this release, and Sparkle verifies both feed and archive signatures.
     Release notes, when provided, are embedded for existing installs to read.
