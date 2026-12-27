@@ -756,6 +756,8 @@ The WSL-only launcher installs as `gedcode` and follows the backend's runtime in
 
 ## 2026-12-27 — Direct 0.9.0 stable upgrade
 
-Prepare a single stable release from the integration branch. Published 0.8.2 through 0.8.4
-predate the rollback fix. Restore the original 0.8.2 notes and document the one-time Linux
-host install. Exercise migration from schema 133 through 190 on an isolated database copy.
+Integrated the release candidate on main. Published 0.8.2 through 0.8.4
+predate the rollback fix. Restored the original 0.8.2 notes and documented the one-time Linux
+host install. An isolated copy migrated from schema 133 to 190, passed SQLite integrity and
+foreign key checks, and retained its thread and message counts after reopening. Aligned CLI
+help, link fixtures and search evaluations with the shipped clients.
