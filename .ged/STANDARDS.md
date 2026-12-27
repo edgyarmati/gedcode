@@ -132,7 +132,9 @@ for the install prompt in the empty device list.
 tracing and metrics are removed from the server, clients, providers, relay and launch scripts.
 This includes commands, RPCs, settings, build configuration, translations and tests. An additive
 override would leave paths to turn collection back on. Check new entry points on every sync,
-including HTTP trace propagation. Keep local troubleshooting, resource and usage history.
+including HTTP trace propagation, provider SDK defaults and contributor build reporting in
+`infra/task-cache` and `scripts/mobile-native-client.ts`. Keep local troubleshooting, resource
+and usage history.
 Upstream's analytics documentation describes T3 Code. The GedCode policy is in the README.
 
 The same rule shapes CI. Upstream's workflows are **not** edited: the ones that cannot run here —

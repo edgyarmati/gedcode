@@ -12,9 +12,9 @@ export {
 export { fetchMetadata } from "../vendor/vite-plus-remote-cache-cloudflare/src/fetch.ts";
 export { defaults } from "../vendor/vite-plus-remote-cache-cloudflare/src/limits.ts";
 export { store } from "../vendor/vite-plus-remote-cache-cloudflare/src/store.ts";
-export { readBody, Deadline } from "../vendor/vite-plus-remote-cache-cloudflare/src/streams.ts";
+export { Deadline } from "../vendor/vite-plus-remote-cache-cloudflare/src/streams.ts";
 export { Observations } from "../vendor/vite-plus-remote-cache-cloudflare/src/observations.ts";
 
 export const keys = githubKeys();
 
-export { authorizeCacheWrite, authorizeTelemetry } from "./telemetryAuth.ts";
+export { authorizeCacheWrite } from "./writeAuth.ts";

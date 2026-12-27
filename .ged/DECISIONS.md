@@ -887,3 +887,17 @@ feedback cards must still decode without restoring any submission path. Keep his
 migrations intact. Keep logs, process diagnostics and token and cost history available to
 authorized users of the host. This decision does not change provider, pairing or update behavior.
 The nightly integration leaves Ged workflow changes, update policy and mobile builds for later.
+
+## 2026-12-27 — Peer addresses, safe rollback and build privacy
+
+A machine ID alone cannot authorize sending a saved credential to a different address.
+When a live link moves outside its saved addresses, require unlinking and tell the user to
+revoke the old session on that machine. Return a losing sign-in's token only to its issuer.
+
+Backport the SQLite rollback lock from [#58013](https://github.com/pingdotgg/t3code/pull/58013)
+to 0.8.2. The upstream version threshold is unsafe on GedCode's independent version line.
+The running launcher determines rollback safety, even after its child has updated.
+
+The task cache and mobile build scripts must not send machine labels and timings as build
+reports. Keep artifact downloads, authenticated publishing and local logs. Disabled upstream
+deployment workflows remain upstream-owned.
