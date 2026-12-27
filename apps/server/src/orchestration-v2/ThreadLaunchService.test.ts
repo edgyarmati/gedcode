@@ -873,10 +873,10 @@ it.live("a chosen thread or task title names the branch without asking a model",
         return yield* preparationSettled(launched.threadId);
       });
       const parent = yield* launch("first", "Expired sessions");
-      assert.equal(parent.thread.branch, "t3/expired-sessions");
+      assert.equal(parent.thread.branch, "gedcode/expired-sessions");
       assert.equal(
         (yield* launch("second", "Expired sessions")).thread.branch,
-        "t3/expired-sessions-1",
+        "gedcode/expired-sessions-1",
       );
       // The start of the prompt was not chosen, so the model still names it.
       assert.equal((yield* launch("prompt", "Fix the login")).thread.branch, "generated-branch");
@@ -905,7 +905,7 @@ it.live("a chosen thread or task title names the branch without asking a model",
         yield* launches.prepareRun({ commandId, threadId: child.threadId, runId: child.id });
         return (yield* preparationSettled(child.threadId)).thread.branch;
       });
-      assert.equal(yield* delegate("titled", "Session length"), "t3/session-length");
+      assert.equal(yield* delegate("titled", "Session length"), "gedcode/session-length");
       assert.equal(yield* delegate("untitled"), "generated-branch-1");
     }).pipe(Effect.provide(makeLaunchFixture({ workspaceRoot: repo }).layer)),
   ),
