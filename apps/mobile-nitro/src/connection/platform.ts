@@ -165,7 +165,6 @@ const layerCapabilities = Layer.succeedContext(
       ClientCapabilities.PrimaryEnvironmentAuth,
       ClientCapabilities.PrimaryEnvironmentAuth.of({ bearerToken: Effect.succeedNone }),
     ),
-    Context.add(ClientCapabilities.AnalyticsDevice, { id: Effect.succeedNone }),
     Context.add(
       ClientCapabilities.RelayDeviceIdentity,
       ClientCapabilities.RelayDeviceIdentity.of({ deviceId: Effect.succeedNone }),
@@ -178,7 +177,6 @@ const layerCapabilities = Layer.succeedContext(
           label: "T3 Code Nitro",
           deviceType: "mobile",
           os: Platform.OS === "android" ? "Android" : "iOS",
-          surface: "mobile",
         },
       }),
     ),

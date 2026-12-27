@@ -22,8 +22,6 @@ const CLI_COMMAND = "npx t3 triage";
 
 function nitroClientMetadata(): AuthClientPresentationMetadata {
   const build = t3Platform().getAppBuild();
-  const osMajorVersion = Number.parseInt(build.systemVersion.split(".")[0] ?? "", 10);
-  const deviceModel = build.deviceName.trim();
   return {
     // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
     label: "T3 Code Mobile",
@@ -33,9 +31,6 @@ function nitroClientMetadata(): AuthClientPresentationMetadata {
       : Platform.OS === "android"
         ? { os: "Android" as const }
         : {}),
-    ...(Number.isFinite(osMajorVersion) && osMajorVersion > 0 ? { osMajorVersion } : {}),
-    ...(deviceModel ? { deviceModel } : {}),
-    surface: "mobile",
     ...(build.version ? { appVersion: build.version } : {}),
   };
 }

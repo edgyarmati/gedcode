@@ -95,7 +95,7 @@ export interface AppearanceTypography {
 
 /**
  * Selector-scoped atom for typography/code/terminal appearance so toggling unrelated preferences
- * (like working shelf or connection traces) never re-renders open threads, markdown, or diffs.
+ * (like working shelf) never re-renders open threads, markdown, or diffs.
  */
 export const appearanceTypographyAtom = Atom.make((get): AppearanceTypography => {
   const preferences = get(preferencesAtom);

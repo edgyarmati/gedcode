@@ -259,7 +259,6 @@ function slashItems(input: {
   readonly trigger: ComposerTrigger;
   readonly provider: ServerProvider | null;
   readonly cwd: string | null;
-  readonly hasThread: boolean;
   readonly local: LocalCommands;
   readonly resolve: MessageResolver;
 }): CommandItem[] {
@@ -310,9 +309,7 @@ function slashItems(input: {
         continue;
       }
       if (command.name === "compact" && !input.local.hasCompactableConversation) continue;
-      if (!input.hasThread && input.provider.driver === "codex" && command.name === "feedback") {
-        continue;
-      }
+      if (command.name.toLowerCase() === "feedback") continue;
       items.push({
         id: `pcmd:${command.name}`,
         type: "provider-slash-command",
@@ -762,7 +759,6 @@ function MenuPopover(props: {
           trigger,
           provider: props.provider,
           cwd: props.cwd,
-          hasThread: props.hasThread,
           local: props.local,
           resolve: m,
         })

@@ -177,13 +177,7 @@ export function buildComposerSlashCommandItems(
     if (command.name === USAGE_LIMITS_COMMAND.name && input.offersUsageLimits && !input.hasThread) {
       continue;
     }
-    if (
-      !input.hasThread &&
-      input.selectedProviderStatus?.driver === "codex" &&
-      command.name === "feedback"
-    ) {
-      continue;
-    }
+    if (command.name.toLowerCase() === "feedback") continue;
     items.push({
       id: `pcmd:${command.name}`,
       type: "provider-slash-command",

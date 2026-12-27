@@ -6,10 +6,6 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
-  type CodexFeedbackSubmission,
-  submitCodexFeedback,
-} from "@t3tools/client-runtime/state/threads";
-import {
   makeUnconfirmedSideChatForks,
   sideChatHasStarted,
 } from "@t3tools/client-runtime/unconfirmed-side-chat-fork";
@@ -44,7 +40,7 @@ const SHELL_WAIT_MS = 2_000;
 
 /**
  * The composer's own commands for a thread, as apps/mobile's composer state offers them: `/side`,
- * `/clear`, `/usage`, Codex's `/feedback` and whether `/compact` has anything to compact.
+ * `/clear`, `/usage` and whether `/compact` has anything to compact.
  */
 export function useComposerLocalCommands(threadRef: ScopedThreadRef, hasThread: boolean) {
   const m = useMessages();
@@ -97,8 +93,6 @@ export function useComposerLocalCommands(threadRef: ScopedThreadRef, hasThread: 
         config?.usageLimitSources ?? [],
       ),
     hasCompactableConversation: hasThread && shell?.latestUserMessageAt != null,
-    codexFeedback: hasThread && provider?.driver === "codex",
-    activeProviderThreadId: shell?.activeProviderThreadId ?? null,
   };
 }
 
@@ -264,53 +258,4 @@ export async function startSideChat(
     return { _tag: "Failed", message: mNow(msg("Could not send the side chat message.")) };
   }
   return { _tag: "Started", ref: targetRef };
-}
-
-const feedbackFamily = Atom.family((_key: string) =>
-  Atom.make<ReadonlyArray<CodexFeedbackSubmission>>([]).pipe(Atom.keepAlive),
-);
-
-/** The thread's Codex `/feedback` uploads, each shown above its composer until dismissed. */
-export function useCodexFeedbackSubmissions(key: string) {
-  return {
-    submissions: useAtomValue(feedbackFamily(key)),
-    dismiss: (id: MessageId) =>
-      appAtomRegistry.update(feedbackFamily(key), (current) =>
-        current.filter((entry) => entry.id !== id),
-      ),
-  };
-}
-
-/** apps/mobile's Codex `/feedback`: uploads the session's logs to OpenAI with the reason. */
-export function sendCodexFeedback(input: {
-  readonly threadRef: ScopedThreadRef;
-  readonly key: string;
-  readonly command: string;
-  readonly reason: { readonly reason?: string };
-  readonly clearDraft: () => void;
-}) {
-  return submitCodexFeedback({
-    submission: {
-      id: MessageId.make(randomUUID()),
-      command: input.command,
-      createdAt: new Date().toISOString(),
-    },
-    clearDraft: input.clearDraft,
-    onUpdate: (submission) =>
-      appAtomRegistry.update(feedbackFamily(input.key), (current) =>
-        current.some((entry) => entry.id === submission.id)
-          ? current.map((entry) => (entry.id === submission.id ? submission : entry))
-          : [...current, submission],
-      ),
-    upload: () =>
-      runAtomCommand(
-        appAtomRegistry,
-        threadEnvironment.uploadFeedback,
-        {
-          environmentId: input.threadRef.environmentId,
-          input: { threadId: input.threadRef.threadId, ...input.reason },
-        },
-        { reportFailure: false },
-      ),
-  });
 }

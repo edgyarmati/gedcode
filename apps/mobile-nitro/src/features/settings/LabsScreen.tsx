@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
-  type AgentFeedbackMode,
   AuthSettingsWriteScope,
   type EnvironmentId,
   isManagedSettingPath,
@@ -16,7 +15,7 @@ import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
-import { ChoiceRow, Note, SettingsPage, ToggleRow } from "./controls.tsx";
+import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
 
 interface LabsEnvironment {
   readonly environmentId: EnvironmentId;
@@ -28,24 +27,6 @@ type MachineBetaSetting =
   | "linkedEnvironmentsEnabled"
   | "fastWorktreeCheckout"
   | "threadGroupsEnabled";
-
-const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
-  readonly mode: AgentFeedbackMode;
-  readonly title: string;
-  readonly description: string;
-}> = [
-  { mode: "off", title: msg("Off"), description: msg("Agents send no feedback to the T3 team.") },
-  {
-    mode: "on-request",
-    title: msg("When I ask"),
-    description: msg("When you ask, you see a short report and send it if you approve."),
-  },
-  {
-    mode: "auto",
-    title: msg("Automatic"),
-    description: msg("Agents also report T3 Code problems they hit on their own."),
-  },
-];
 
 const updateSettings = (environmentId: EnvironmentId, patch: ServerSettingsPatch) =>
   void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
@@ -80,9 +61,6 @@ export function LabsScreen() {
   );
   const fastCheckout = environments.filter(
     (entry) => entry.config.environment.capabilities.fastWorktreeCheckout === true,
-  );
-  const feedback = environments.filter(
-    (entry) => entry.config.environment.capabilities.agentFeedback === true,
   );
   return (
     <SettingsPage>
@@ -158,23 +136,7 @@ export function LabsScreen() {
           ))}
         </GroupedSection>
       )}
-      {feedback.map((entry) => (
-        <AgentFeedbackSection
-          key={`feedback:${entry.environmentId}`}
-          environment={entry}
-          single={feedback.length === 1}
-        />
-      ))}
-      {feedback.length === 0 ? null : (
-        <Note key="feedback-note">
-          {m(
-            msg(
-              "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
-            ),
-          )}
-        </Note>
-      )}
-      {peerLinks.length + threadGroups.length + fastCheckout.length + feedback.length === 0 ? (
+      {peerLinks.length + threadGroups.length + fastCheckout.length === 0 ? (
         <Note key="empty">{m(msg("Connect an environment to try its betas."))}</Note>
       ) : null}
     </SettingsPage>
@@ -202,42 +164,5 @@ function MachineBetaRow(props: {
       disabled={managed || !writable}
       onChange={(value) => updateSettings(environment.environmentId, { [setting]: value })}
     />
-  );
-}
-
-function AgentFeedbackSection(props: {
-  readonly environment: LabsEnvironment;
-  readonly single: boolean;
-}) {
-  const { environment } = props;
-  const m = useMessages();
-  const writable = useEnvironmentScope(environment.environmentId, AuthSettingsWriteScope);
-  const policy = environment.config.managedPolicy;
-  const managed = isManagedSettingPath(policy, "agentFeedback");
-  const mode = environment.config.settings.agentFeedback.mode;
-  return (
-    <GroupedSection
-      title={
-        props.single
-          ? m(msg("Beta: Agent feedback"))
-          : m(msg`Beta: Agent feedback · ${{ label: environment.label }}`)
-      }
-      {...(managed
-        ? { footer: m(msg`Managed by ${{ organization: policy?.organization }}.`) }
-        : {})}
-    >
-      {AGENT_FEEDBACK_CHOICES.map((choice) => (
-        <ChoiceRow
-          key={choice.mode}
-          title={m(choice.title)}
-          description={m(choice.description)}
-          selected={mode === choice.mode}
-          disabled={managed || !writable}
-          onPress={() =>
-            updateSettings(environment.environmentId, { agentFeedback: { mode: choice.mode } })
-          }
-        />
-      ))}
-    </GroupedSection>
   );
 }
